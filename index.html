@@ -101,6 +101,12 @@ button.mygo:disabled{opacity:.4;cursor:default}
 .ib em[data-s=working]{background:#4a3a14;color:var(--gold)}
 .ib em[data-s=done]{background:#173a28;color:var(--ok)}
 .ib em[data-s=failed]{background:#3a1420;color:var(--rose)}
+.ib em[data-s=approved]{background:#4a3a14;color:var(--gold)}
+.ib em[data-s=posted]{background:#173a28;color:var(--ok)}
+.ib a{color:var(--sky)}
+.fbbox{margin-top:8px;border:1px solid #5fd0ff55;border-radius:10px;padding:8px;background:#0e1520}
+.fbbox textarea{width:100%;background:#0e0812;border:1px solid var(--line);border-radius:8px;color:var(--ink);font:inherit;font-size:13px;padding:8px;resize:vertical}
+.fbbox .row button.yes{background:var(--sky);color:#0a1420}
 .kform .send{width:40px;height:44px}
 .ki{display:flex;gap:8px;align-items:flex-start;border-top:1px solid var(--line);padding:8px 0;font-size:13px}
 .ki>span:nth-child(2){flex:1}
@@ -233,6 +239,9 @@ input[type=text]:focus{outline:2px solid var(--dusk);outline-offset:0}
           <button type="button" class="mygo" id="mydgo" disabled>Send to my Claude desktop</button>
           <small class="ks" id="mydst"></small>
           <div id="mylist"></div>
+          <h4 style="margin-top:14px">📣 Facebook posts</h4>
+          <small class="ks">Posts you approved. Your Claude desktop publishes them to your Page when you tell it to.</small>
+          <div id="fblist"></div>
         </div>
         <div id="mygh">
         <p class="ks">Tasks go to a private GitHub repo that only you can see. A scheduled task in <b>your</b> Claude desktop app picks them up, writes the answer as a comment and closes the issue. It uses your Claude plan; no API key, and nobody else sees your tasks.</p>
@@ -436,7 +445,7 @@ function saveLocalKnow(){if(standalone)ls.set('galaxy.know',JSON.stringify(know.
   try{AI=await claude.use('sample')}catch(e){AI=null}
   mode();
   try{const d=await claude.use('dictation');if(d)setupMic(d)}catch(e){}
-  try{const u=await claude.use('user'),db=await claude.use('db');if(u&&db){UID=await u.id();DB=db;renderMy();watchInbox();await loadKnow()}}catch(e){}
+  try{const u=await claude.use('user'),db=await claude.use('db');if(u&&db){UID=await u.id();DB=db;renderMy();watchInbox();watchPosts();await loadKnow()}}catch(e){}
 })();
 function mode(){
   $('note').textContent=AI?(standalone?'Agents run on Claude with your API key (billed to your Anthropic account). They only write drafts: nothing is sent, posted or paid.':'Agents run on Claude and only write drafts: nothing is sent, posted or paid.'):(standalone?'Agent work is simulated. Add your Anthropic API key (🔑 above) to run real agents.':'Claude isn\'t reachable here, so agent work is simulated.');
@@ -520,7 +529,7 @@ function status(){const r=running(),q=tasks.filter(t=>t.state==='queued').length
   const dr=tasks.filter(t=>t.state==='running'),rv=tasks.filter(t=>t.state==='review');
   const now=routing?'Routing your request…':dr.length?`Drafting… (${[...new Set(dr.map(t=>t.p.name))].join(', ')})`:rv.length?'Reviewing the draft…':w?`Waiting for your approval (${w})`:'Idle';
   $('st').textContent=now+(q?' · '+q+' queued':'')+(auto?' · autopilot on':'');$('rn').textContent=r;$('dn').textContent=doneN;$('kn').textContent=know.length;if(hov)renderTip()}
-function refresh(p){status();renderAps();if(cur&&(!p||cur===p))renderProject()}
+function refresh(p){status();renderAps();const ae=document.activeElement;if(cur&&(!p||cur===p)&&!(ae&&ae.closest&&ae.closest('.fbbox')))renderProject()}
 
 /* chat */
 function route(text){const t=text.toLowerCase();let best=null,sc=0;P.forEach(p=>{const s=p.kw.filter(k=>t.includes(k)).length;if(s>sc){sc=s;best=p}});return best||P.reduce((a,b)=>a.busy.size<=b.busy.size?a:b)}
@@ -565,6 +574,25 @@ function watchInbox(){const q=DB.collection(IP()).orderBy('at','desc').limit(15)
   const ok=s=>{clearTimeout(tm);$('mydst').textContent='';renderInbox(s.docs)},bad=()=>{clearTimeout(tm);$('mydst').textContent='Could not load your inbox.'};
   if(typeof q.onSnapshot==='function')q.onSnapshot(ok,bad);else{const poll=()=>q.get().then(ok,bad);poll();setInterval(poll,20000)}}
 const IS={new:'waiting for your Claude',working:'working…',done:'done',failed:'failed'};
+/* Facebook posts: you approve the exact text here; your desktop Claude publishes it when you tell it to */
+const FP=()=>'data/users/'+UID+'/lists/posts';let fbSeen=null;
+const cleanDraft=s=>String(s||'').replace(/\n*Simulated:[^\n]*$/,'').trim();
+async function queuePost(msg,src=''){const id='p'+Date.now()+Math.random().toString(36).slice(2,6);
+  try{await DB.doc(FP()+'/'+id).set({message:msg.slice(0,5000),from:src.slice(0,200),status:'approved',at:Date.now()});
+    say('',`📣 Approved for Facebook: "${short(msg.replace(/\s+/g,' '))}" · tell your Claude desktop "post it" to publish`,'sys');return true}
+  catch(e){say('','Could not queue the post: '+((e&&e.message)||'error'),'sys');return false}}
+function watchPosts(){const q=DB.collection(FP()).orderBy('at','desc').limit(10);const ok=s=>renderPosts(s.docs),bad=()=>{$('fblist').replaceChildren(el('div','empty','Could not load posts.'))};
+  if(typeof q.onSnapshot==='function')q.onSnapshot(ok,bad);else{const poll=()=>q.get().then(ok,bad);poll();setInterval(poll,20000)}}
+const FS={approved:'waiting to post',posted:'posted',failed:'failed'};
+function renderPosts(docs){const items=docs.map(s=>({id:s.id,...s.data()}));
+  if(fbSeen)items.forEach(it=>{if(it.status==='posted'&&fbSeen.get(it.id)!=='posted')say('',`📣 Posted to Facebook: "${short(String(it.message||'').replace(/\s+/g,' '))}"`,'sys')});
+  fbSeen=new Map(items.map(it=>[it.id,it.status]));
+  if(!items.length){$('fblist').replaceChildren(el('div','empty','No posts yet. Open a draft and press 📣 Post to Facebook.'));return}
+  $('fblist').replaceChildren(...items.map(it=>{const d=el('div','ib'),top=el('div');top.append(el('span','',short(String(it.message||'').replace(/\s+/g,' '))));const e=el('em','',FS[it.status]||String(it.status||''));e.dataset.s=it.status;top.append(e);d.append(top);
+    if(it.status==='posted'&&/^https:\/\/www\.facebook\.com\//.test(String(it.url||''))){const a=el('a','','Open on Facebook ↗');a.href=it.url;a.target='_blank';a.rel='noopener';d.append(a)}
+    if(it.status==='failed'&&it.error)d.append(el('small','ks',String(it.error)));
+    if(it.status!=='posted'){const x=el('button','copy',it.status==='approved'?'Cancel':'Remove');x.style.marginLeft='6px';x.onclick=()=>DB.doc(FP()+'/'+it.id).delete().catch(()=>{});d.append(x)}
+    return d}))}
 function renderInbox(docs){const items=docs.map(s=>({id:s.id,...s.data()}));
   /* announce newly finished tasks in the chat */
   if(ibSeen)items.forEach(it=>{if(it.status==='done'&&ibSeen.get(it.id)!=='done'){const d=say('',`🖥 Your Claude desktop finished: ${short(String(it.title||''))} · click to read`,'sys lnk');d.setAttribute('role','button');d.tabIndex=0;d.onclick=()=>{$('mypop').classList.add('on')};d.onkeydown=e=>{if(e.key==='Enter')d.click()}}});
@@ -650,6 +678,14 @@ function renderProject(){const p=cur,ts=tasks.filter(t=>t.p===p);
       if(direct()){const b=el('button','copy','Ask my Claude desktop');b.style.marginLeft='6px';b.onclick=async()=>{b.disabled=true;b.textContent=await sendDirect(`${p.name}: ${t.title}`,askBody,p.id)?'Sent ✓':'Failed'};d.append(b)}
       const u=direct()?null:issueURL(`${p.name}: ${t.title}`,askBody+`\n\n---\nSent from Agent galaxy. For my Claude desktop: drafts only.`);
       if(u){const a=el('a','copy','Ask my Claude ↗');a.href=u;a.target='_blank';a.rel='noopener';a.style.cssText='display:inline-flex;align-items:center;margin-left:6px;text-decoration:none;color:var(--ink)';d.append(a)}}
+    /* 📣 Post to Facebook: edit the exact text, approve it, and it waits in your private queue */
+    if(t.open&&t.draft&&direct()){
+      if(!t.fb){const b=el('button','copy','📣 Post to Facebook');b.style.marginLeft='6px';b.onclick=()=>{t.fb=true;if(t.fbText==null)t.fbText=cleanDraft(t.draft);renderProject()};d.append(b)}
+      else{const box=el('div','fbbox');box.onclick=ev=>ev.stopPropagation();box.append(el('small','ks','This exact text goes on your Facebook Page "Agent test". Edit it first if you like.'));
+        const ta=document.createElement('textarea');ta.rows=6;ta.value=t.fbText;ta.oninput=()=>{t.fbText=ta.value};ta.onclick=ev=>ev.stopPropagation();box.append(ta);
+        const r=el('div','row'),y=el('button','yes','Approve and queue'),n=el('button','','Cancel');
+        y.onclick=async ev=>{ev.stopPropagation();const v=ta.value.trim();if(!v)return;y.disabled=true;if(await queuePost(v,`${p.name}: ${t.title}`)){t.fb=false;t.fbText=null;renderProject()}else y.disabled=false};
+        n.onclick=ev=>{ev.stopPropagation();t.fb=false;renderProject()};r.append(y,n);box.append(r);d.append(box)}}
     if(t.state==='waiting')d.append(btns(t));
     if(t.state==='failed'){const b=el('button','copy','Retry');b.onclick=()=>{t.state='queued';pump();refresh(t.p)};d.append(b)}
     return d}));
