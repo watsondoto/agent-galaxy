@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent galaxy</title>
-<meta name="claude:search" content="An interactive 3D galaxy dashboard for a team of AI agents: a glowing brain sun with project planets orbiting it. Type a request and the brain routes it to a planet; open a planet to see its project view with a green holographic task network, stats and agent list. Agents write real drafts with Claude, the brain reviews them, and an autopilot switch lets it create and approve its own low-risk tasks while risky ones wait for you. Speak requests aloud and keep rules in a knowledge panel.">
+<meta name="claude:search" content="An interactive 3D office for a team of AI agents: the brain is the manager in a glass office and every team sits at its own desks. Type a request and the brain routes it to a team; open a team to see its project view with a green holographic task network, stats and agent list. Agents write real drafts with Claude, the brain reviews them, and an autopilot switch lets it create and approve its own low-risk tasks while risky ones wait for you. Speak requests aloud and keep rules in a knowledge panel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm control room at night, a little playful
-   IDEA: an orrery: the brain is the sun, every project is a planet with its own crew of agents
-   PICTURE: full-bleed Three.js galaxy; each planet opens a green holographic task network
+   IDEA: an office: the brain is the manager, every project is a team area whose staff are the agents
+   PICTURE: full-bleed isometric Three.js office; each team opens a green holographic task network
    COLOUR and TYPE: plum-black night, white ink, rose and dusk accents, mint for done; Inter Tight + Inter
-   LAYOUT: top bar of live counts, galaxy stage, chat panel docked right; stacks under 860px */
+   LAYOUT: top bar of live counts, office stage, chat panel docked right; stacks under 860px */
 :root{color-scheme:dark;--bg:#0e0812;--panel:#160e1c;--line:#2c2035;--ink:#f4eef7;--dim:#a596b3;--rose:#ff8fa3;--dusk:#8f7aa8;--gold:#ffc46b;--ok:#7be0a4;--sky:#5fd0ff}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}
@@ -65,6 +65,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
 .lbl{position:absolute;left:0;top:0;pointer-events:none;text-align:center;white-space:nowrap;font:600 12px Inter,sans-serif;text-shadow:0 1px 4px #000;background:#0a060ead;border-radius:7px;padding:2px 7px}
 .lbl small{display:block;font-weight:400;color:#c2b4cf;font-size:11px}
 .lbl.hov{background:#1a1121e6;outline:1px solid var(--line)}
+.lbl.need{outline:1px solid #ffb347;box-shadow:0 0 12px #ffb34766}.lbl.need small{color:#ffd29a}
+.lbl.boss{background:#2a1c0ecc;color:#ffe2b0}
+@media(max-width:500px){.lbl small{display:none}}
 .hint{position:absolute;left:16px;bottom:14px;color:var(--dim);font-size:12px;pointer-events:none}
 .pop{position:absolute;right:12px;top:12px;width:min(360px,calc(100% - 24px));max-height:75%;overflow-y:auto;background:#1a1121;border:1px solid var(--line);border-radius:14px;padding:12px;z-index:6;display:none;box-shadow:0 18px 40px #0008}
 .pop.on{display:block}
@@ -217,19 +220,19 @@ input[type=text]:focus{outline:2px solid var(--dusk);outline-offset:0}
     <button class="chip" id="mychip" title="Send tasks to the Claude desktop app on your own computer">🖥 My Claude</button>
     <button class="chip" id="apchip" hidden aria-pressed="true" title="Facebook posts go out by themselves after a 10-second countdown">📣 Auto-post: on</button>
     <button class="chip" id="keychip" hidden title="Use your own Anthropic API key">🔑 <span id="keylbl">API key</span></button>
-    <button class="chip" id="cyc" title="Every 2 hours the brain reviews all planets and suggests tasks. Click to run it now." aria-label="Next brain check-in, click to run it now">⟳ <span id="cd">2:00:00</span></button>
+    <button class="chip" id="cyc" title="Every 2 hours the brain reviews all teams and suggests tasks. Click to run it now." aria-label="Next brain check-in, click to run it now">⟳ <span id="cd">2:00:00</span></button>
     </div>
   </header>
-  <nav class="tabs" id="tabs" role="tablist"><button role="tab" id="tg" aria-selected="true">Galaxy</button><button role="tab" id="ta" aria-selected="false">Assistant <span class="dot" id="adot" hidden></span></button></nav>
+  <nav class="tabs" id="tabs" role="tablist"><button role="tab" id="tg" aria-selected="true">Office</button><button role="tab" id="ta" aria-selected="false">Assistant <span class="dot" id="adot" hidden></span></button></nav>
   <main id="main" data-tab="g">
     <div class="stage" id="stage">
       <div id="labels"></div>
-      <div class="hint" id="hint">Drag to orbit · scroll to zoom · click a planet to open it</div>
+      <div class="hint" id="hint">Drag to turn · scroll to zoom · click a team to open it</div>
       <div class="tip" id="tip" hidden></div>
       <button class="reset" id="reset" title="Reset the view">⤾ Reset view</button>
       <div class="proj" id="proj">
         <div class="pl">
-          <button class="back" id="back">← Galaxy</button>
+          <button class="back" id="back">← Office</button>
           <div><span class="pill" id="ppill">Active</span><h2 id="pname"></h2><p id="pdesc"></p></div>
           <div class="stats" id="pstats"></div>
           <div class="sec">Agents</div><div id="pags"></div>
@@ -316,77 +319,141 @@ const P = [
 ];
 P.forEach((p,i)=>{p.a=i*2.4+Math.random();p.e=.86+Math.random()*.08;p.busy=new Set()});
 
-/* ---------- galaxy scene ---------- */
+/* ---------- office scene: each team is a desk area, each agent is a staff member, the brain is the manager ---------- */
 const stage=$('stage');
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 stage.prepend(renderer.domElement);
 const scene=new THREE.Scene();
-scene.background=new THREE.Color('#07040a');
-const cam=new THREE.PerspectiveCamera(48,1,.1,500);
-cam.position.set(0,13,26);
+scene.background=new THREE.Color('#0b0710');
+const V=16;
+const cam=new THREE.OrthographicCamera(-V,V,V,-V,-200,400);
+const HOME=new THREE.Vector3(30,27,30),HOME_TALL=new THREE.Vector3(30,46,6);   /* tall screens: steeper view, long side running up the screen */
+let tall=null;const home=()=>tall?HOME_TALL:HOME;
+cam.position.copy(HOME);
 const ctl=new OrbitControls(cam,renderer.domElement);
-ctl.enableDamping=true;ctl.minDistance=8;ctl.maxDistance=60;ctl.autoRotate=!reduce;ctl.autoRotateSpeed=.25;ctl.enablePan=false;
+ctl.enableDamping=true;ctl.enablePan=false;ctl.zoomToCursor=true;ctl.minZoom=.5;ctl.maxZoom=6;ctl.minPolarAngle=.3;ctl.maxPolarAngle=1.2;ctl.autoRotate=false;
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,cam));
-const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.7,.45,.35);
+const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.5,.4,.7);
 composer.addPass(bloom);composer.addPass(new OutputPass());
-scene.add(new THREE.AmbientLight('#4a3a5a',.6));
-scene.add(new THREE.PointLight('#ffd9a0',260,0,1.6));
-const sys=new THREE.Group();sys.rotation.x=.16;sys.rotation.z=-.05;scene.add(sys);
+scene.add(new THREE.HemisphereLight('#c9bcff','#2a1d18',1.1));
+const key=new THREE.DirectionalLight('#ffe2bf',2.4);key.position.set(16,28,8);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:90});key.shadow.bias=-.0006;key.shadow.normalBias=.02;scene.add(key);
+const sys=new THREE.Group();scene.add(sys);
 
 function glowTex(){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}
 const GT=glowTex();
 const glow=(col,s,o=1)=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:GT,color:col,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false}));m.scale.set(s,s,1);return m};
+function paperTex(){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#fffaf0';g.beginPath();g.roundRect(14,6,36,50,4);g.fill();g.fillStyle='#9a8fae';for(let y=16;y<48;y+=7)g.fillRect(20,y,y>40?14:24,3);return new THREE.CanvasTexture(c)}
+const PT=paperTex();
 
-const sun=new THREE.Mesh(new THREE.SphereGeometry(1.6,48,48),new THREE.MeshBasicMaterial({color:'#fff1cc'}));
-sys.add(sun);sun.add(glow('#ffbe6b',6,.7));sun.add(glow('#ff7a3d',10,.18));
-const wires=[1.0,1.35].map((s,i)=>{const w=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(2.3*s,i)),new THREE.LineBasicMaterial({color:'#ffcf8a',transparent:true,opacity:.35}));sys.add(w);return w});
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.8,...o});
+function box(w,h,d,mat,x,y,z,par=sys,shadow=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;par.add(m);return m}
 
+/* floor, tiles, two back walls with night windows */
+const FW=34,FD=26;
+box(FW,.4,FD,M('#2b2232'),0,-.2,0,sys,false);
+{const a=[];for(let x=-FW/2;x<=FW/2;x+=2)a.push(x,.01,-FD/2,x,.01,FD/2);for(let z=-FD/2;z<=FD/2;z+=2)a.push(-FW/2,.01,z,FW/2,.01,z);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));
+ sys.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#3d3248',transparent:true,opacity:.5})))}
+const wallM=M('#3b3049');
+box(.4,2.8,FD,wallM,-FW/2-.2,1.2,0);box(FW+.4,2.8,.4,wallM,0,1.2,-FD/2-.2);
+const winM=new THREE.MeshStandardMaterial({color:'#13204a',emissive:'#2c4a9c',emissiveIntensity:.55,roughness:.2});
+for(let z=-9;z<=9;z+=6)box(.06,1.3,3.6,winM,-FW/2+.03,1.5,z,sys,false);
+for(let x=-12;x<=12;x+=6)box(3.6,1.3,.06,winM,x,1.5,-FD/2+.03,sys,false);
+
+const deskTop=M('#cdb48e',{roughness:.55}),deskLeg=M('#5b4a3d'),chairM=M('#25212c'),monM=M('#15131b',{roughness:.35}),
+  legM=M('#2d2a3a'),potM=M('#a0633f'),leafM=M('#3f8f55');
+const SKIN=['#f1c27d','#e0ac69','#c68642','#8d5524','#ffdbac'],HAIR=['#2b1b12','#4a2f1d','#141014','#7a4a22','#c9a26b'];
+function plant(par,x,z,s=1){box(.42*s,.5*s,.42*s,potM,x,.25*s,z,par);const l=new THREE.Mesh(new THREE.IcosahedronGeometry(.42*s,1),leafM);l.position.set(x,.78*s,z);l.castShadow=true;par.add(l)}
+
+/* a person sitting at a desk; built facing -z (toward the desk) */
+function person(par,z,bodyCol,seed){
+  const f=new THREE.Group();f.position.set(0,0,z);par.add(f);
+  const bodyM=M(bodyCol,{roughness:.7});
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.2,.3,4,10),bodyM);torso.position.y=.86;torso.castShadow=true;f.add(torso);
+  box(.38,.14,.48,legM,0,.56,-.16,f);box(.34,.42,.12,legM,0,.3,-.38,f);
+  const headG=new THREE.Group();headG.position.y=1.3;f.add(headG);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.17,18,14),M(SKIN[seed%5],{roughness:.6}));head.castShadow=true;headG.add(head);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.18,18,12,0,Math.PI*2,0,Math.PI/2),M(HAIR[(seed*3+1)%5]));hair.rotation.x=.35;headG.add(hair);
+  const arms=[-1,1].map(s=>{const sh=new THREE.Group();sh.position.set(s*.27,1.04,0);f.add(sh);
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.3,4,8),bodyM);arm.position.y=-.2;arm.castShadow=true;sh.add(arm);sh.rotation.x=.15;return sh});
+  return{f,torso,headG,arms}}
+
+/* team areas: carpet, desks facing each other, one person per agent */
+const ZONES=[[-11,-8.5],[0,-8.5],[11,-8.5],[-11,0],[11,0],[-11,8.5],[0,8.5],[11,8.5]],ZW=8.6,ZD=6;
 const labels=$('labels');
-P.forEach(p=>{
-  const pts=[];for(let k=0;k<=128;k++){const t=k/128*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(t)*p.r,0,Math.sin(t)*p.r*p.e))}
-  sys.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:'#6d5a82',transparent:true,opacity:.35})));
-  const col=new THREE.Color(p.color);
-  p.mesh=new THREE.Mesh(new THREE.SphereGeometry(.42,32,32),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.6,roughness:.4}));
-  p.mesh.userData.p=p;p.mesh.add(glow(p.color,1.7,.4));sys.add(p.mesh);
+P.forEach((p,i)=>{
+  const[zx,zz]=ZONES[i]||[0,0],col=new THREE.Color(p.color);
+  const g=new THREE.Group();g.position.set(zx,0,zz);g.userData.p=p;sys.add(g);p.mesh=g;p.anchor=new THREE.Vector3(zx,1.6,zz);
+  const carpet=new THREE.Mesh(new THREE.BoxGeometry(ZW,.04,ZD),M(col.clone().lerp(new THREE.Color('#1c1524'),.7)));carpet.position.y=.02;carpet.receiveShadow=true;g.add(carpet);
+  p.edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(ZW,.05,ZD)),new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.45}));p.edge.position.y=.03;g.add(p.edge);
+  const pick=new THREE.Mesh(new THREE.BoxGeometry(ZW,2.4,ZD),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));pick.position.y=1.2;g.add(pick);
+  const n=p.agents.length,cols=Math.ceil(n/2);
+  p.staff=p.agents.map((name,k)=>{
+    const row=k%2,u=new THREE.Group();u.position.set((Math.floor(k/2)-(cols-1)/2)*3.3,0,row?.42:-.42);u.rotation.y=row?0:Math.PI;g.add(u);
+    box(1.6,.06,.8,deskTop,0,.78,0,u);box(.06,.75,.7,deskLeg,-.74,.38,0,u);box(.06,.75,.7,deskLeg,.74,.38,0,u);
+    box(.08,.3,.06,monM,0,.95,-.24,u);box(.74,.46,.05,monM,0,1.26,-.26,u);box(.5,.02,.16,monM,0,.82,.12,u);
+    const scrM=new THREE.MeshStandardMaterial({color:'#05040a',emissive:col,emissiveIntensity:.1,roughness:.3});
+    const scr=new THREE.Mesh(new THREE.PlaneGeometry(.66,.38),scrM);scr.position.set(0,1.26,-.233);u.add(scr);
+    box(.5,.06,.5,chairM,0,.46,.9,u);box(.5,.56,.06,chairM,0,.78,1.16,u);box(.06,.43,.06,chairM,0,.22,.9,u);
+    const who=person(u,.86,col.clone().lerp(new THREE.Color('#ffffff'),.08),i*4+k);
+    return{name,scrM,...who,w:0,ph:Math.random()*6}});
+  plant(g,ZW/2-.55,-ZD/2+.55);if(n<3)plant(g,-ZW/2+.55,ZD/2-.55,.8);
   const el=document.createElement('div');el.className='lbl';labels.append(el);p.el=el;renderLabel(p);
 });
-function renderLabel(p){p.el.textContent=p.name;const s=document.createElement('small');const n=p.agents.length,b=p.busy.size;s.textContent=n+(n>1?' agents':' agent')+(b?' · '+b+' working':'');p.el.append(s)}
+function renderLabel(p){p.el.textContent=p.name;const s=document.createElement('small');const n=p.agents.length,b=p.busy.size,w=p.need||0;
+  s.textContent=(w?'🔔 '+w+' need'+(w>1?'':'s')+' you · ':'')+n+(n>1?' people':' person')+(b?' · '+b+' working':'');p.el.append(s);p.el.classList.toggle('need',!!w)}
 
-function stars(n,fn,size,op){const g=new THREE.BufferGeometry(),a=new Float32Array(n*3),c=new Float32Array(n*3);const tint=[new THREE.Color('#ffffff'),new THREE.Color('#ffd7a8'),new THREE.Color('#c7b3ff'),new THREE.Color('#ff9fb4')];
-  for(let i=0;i<n;i++){a.set(fn(),i*3);tint[i%4].toArray(c,i*3)}
-  g.setAttribute('position',new THREE.BufferAttribute(a,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
-  return new THREE.Points(g,new THREE.PointsMaterial({size,vertexColors:true,transparent:true,opacity:op,map:GT,blending:THREE.AdditiveBlending,depthWrite:false}))}
-const dust=stars(5000,()=>{const r=2.5+Math.pow(Math.random(),.7)*14,t=Math.random()*Math.PI*2;return[Math.cos(t)*r,(Math.random()-.5)*(.4+r*.05),Math.sin(t)*r*.9]},.07,.55);
-sys.add(dust);
-scene.add(stars(2500,()=>{const v=new THREE.Vector3().randomDirection().multiplyScalar(120+Math.random()*120);return[v.x,v.y,v.z]},.9,.7));
+/* the brain: manager in a glass office in the middle */
+const BR=new THREE.Vector3(0,1.9,0),BW=7.2,BD=5;
+const br=new THREE.Group();sys.add(br);
+box(BW,.04,BD,M('#3a2a1e'),0,.02,0,br,false);
+{const gm=new THREE.MeshStandardMaterial({color:'#c8b8ff',transparent:true,opacity:.1,depthWrite:false,roughness:.1}),fm=new THREE.LineBasicMaterial({color:'#ffcf8a',transparent:true,opacity:.55});
+ [[BW,2.2,.06,0,-BD/2],[.06,2.2,BD,-BW/2,0],[.06,2.2,BD,BW/2,0],[BW*.34,2.2,.06,-BW*.33,BD/2],[BW*.34,2.2,.06,BW*.33,BD/2]].forEach(([w,h,d,x,z])=>{
+  const m=box(w,h,d,gm,x,1.1,z,br,false);m.receiveShadow=false;const e=new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry),fm);e.position.copy(m.position);br.add(e)})}
+box(2.6,.08,1.1,deskTop,0,.8,-.5,br);box(.08,.76,1,deskLeg,-1.2,.38,-.5,br);box(.08,.76,1,deskLeg,1.2,.38,-.5,br);
+box(.9,.5,.05,monM,-.6,1.15,-.85,br);box(.9,.5,.05,monM,.6,1.15,-.85,br);
+const bscr=new THREE.MeshStandardMaterial({color:'#05040a',emissive:'#ffcf8a',emissiveIntensity:.5});
+[-.6,.6].forEach(x=>{const s=new THREE.Mesh(new THREE.PlaneGeometry(.82,.42),bscr);s.position.set(x,1.15,-.82);br.add(s)});
+box(.6,.06,.6,chairM,0,.48,.45,br);box(.6,.7,.06,chairM,0,.86,.76,br);
+const boss=person(br,.42,new THREE.Color('#e9a94a'),2);boss.arms.forEach(a=>a.rotation.x=1.3);
+boss.headG.children[0].material=new THREE.MeshBasicMaterial({color:'#fff1cc'});boss.headG.children[1].visible=false;
+const sun=boss.headG;sun.add(glow('#ffbe6b',1.6,.8));sun.add(glow('#ff7a3d',3,.25));
+const wires=[1,1.4].map((s,i)=>{const w=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(.42*s,i)),new THREE.LineBasicMaterial({color:'#ffcf8a',transparent:true,opacity:.5}));w.position.set(0,2.35,.42);br.add(w);return w});
+plant(br,BW/2-.5,-BD/2+.5,.9);plant(br,-BW/2+.5,-BD/2+.5,.9);
+const blbl=document.createElement('div');blbl.className='lbl boss';blbl.textContent='Brain';{const s=document.createElement('small');s.textContent='Manager · reviews every draft';blbl.append(s)}labels.append(blbl);
 
+/* work moving around: a paper flies from the manager to a team, and back when it is done */
 const pulses=[];const SEG=48;
 function pulse(p,back=false){
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(SEG*3),3));
-  const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:back?'#ffffff':p.color,transparent:true,opacity:.9,blending:THREE.AdditiveBlending}));
-  const head=glow(back?'#ffffff':p.color,1.2);sys.add(line);sys.add(head);
-  pulses.push({p,back,line,head,t:0,fade:1});
+  const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:back?'#ffffff':p.color,transparent:true,opacity:.7,blending:THREE.AdditiveBlending}));
+  const head=new THREE.Sprite(new THREE.SpriteMaterial({map:PT,transparent:true,depthWrite:false}));head.scale.set(.9,.9,1);head.add(glow(back?'#ffffff':p.color,1.6,.7));
+  sys.add(line);sys.add(head);pulses.push({p,back,line,head,t:0,fade:1});
 }
 const tmp=new THREE.Vector3(),c0=new THREE.Vector3(),c1=new THREE.Vector3();
 function bez(a,b,t,out){c1.copy(a).add(b).multiplyScalar(.5);c1.y+=2+a.distanceTo(b)*.18;const u=1-t;return out.set(0,0,0).addScaledVector(a,u*u).addScaledVector(c1,2*u*t).addScaledVector(b,t*t)}
 
-/* fit the camera so the outermost orbit (plus room for its labels) is on screen */
-const RING=[...Array(48)].map((_,k)=>{const t=k/48*Math.PI*2;return new THREE.Vector3(Math.cos(t)*14.8,0,Math.sin(t)*14.8)});
-function fit(){sys.updateMatrixWorld();const dir=cam.position.clone().normalize(),v=new THREE.Vector3();
-  for(let d=16;d<=120;d+=1){cam.position.copy(dir).multiplyScalar(d);cam.lookAt(0,0,0);cam.updateMatrixWorld();
-    if(RING.every(p=>{v.copy(p).applyMatrix4(sys.matrixWorld).project(cam);return Math.abs(v.x)<.9&&v.y>-.82&&v.y<.86})){ctl.maxDistance=Math.max(60,d*1.4);return}}}
+/* fit the whole office (plus room for labels) on screen */
+const CORN=[];for(const x of[-FW/2,FW/2])for(const z of[-FD/2,FD/2])for(const y of[0,3.2])CORN.push(new THREE.Vector3(x,y,z));
+function frustum(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return false;const a=w/h;cam.left=-V*a;cam.right=V*a;cam.top=V;cam.bottom=-V;return true}
+function fit(){if(!frustum())return;cam.zoom=1;cam.lookAt(ctl.target);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  let m=.01;const v=new THREE.Vector3();CORN.forEach(c=>{v.copy(c).project(cam);m=Math.max(m,Math.abs(v.x)/.95,v.y>0?v.y/.9:-v.y/.95)});
+  cam.zoom=1/m;cam.updateProjectionMatrix();ctl.minZoom=cam.zoom*.7}
 let lastW=0,lastH=0;
-function size(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);composer.setSize(w,h);bloom.resolution.set(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+function size(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);composer.setSize(w,h);bloom.resolution.set(w,h);frustum();cam.updateProjectionMatrix();
+  const t=w/h<.9;if(t!==tall){tall=t;cam.position.copy(home());ctl.target.set(0,0,0);lastW=0}
   if(Math.abs(w-lastW)>40||Math.abs(h-lastH)>40){fit();lastW=w;lastH=h}}
 const ro=new ResizeObserver(size);ro.observe(stage);size();
-$('reset').onclick=()=>{cam.position.set(0,13,26);ctl.target.set(0,0,0);fit();ctl.update()};
+$('reset').onclick=()=>{cam.position.copy(home());ctl.target.set(0,0,0);fit();ctl.update()};
 
 const ray=new THREE.Raycaster(),ms=new THREE.Vector2();let down=null,hov=null;
 const touch=matchMedia('(hover:none)').matches;
-if(touch)$('hint').textContent='Drag to orbit · pinch to zoom · tap a planet';
+$('hint').textContent=touch?'Drag to turn · pinch to zoom · tap a team':'Drag to turn · scroll to zoom · click a team to open it';
 function hideHint(){$('hint').classList.add('gone')}
 function planetAt(x,y){const r=renderer.domElement.getBoundingClientRect();ms.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);
   ray.setFromCamera(ms,cam);
@@ -394,7 +461,7 @@ function planetAt(x,y){const r=renderer.domElement.getBoundingClientRect();ms.se
 function setHov(p){if(p===hov)return;if(hov)hov.el.classList.remove('hov');hov=p;renderer.domElement.style.cursor=p?'pointer':'';
   if(p){p.el.classList.add('hov');renderTip()}$('tip').hidden=!p}
 function renderTip(){const p=hov;if(!p)return;const act=tasks.filter(t=>t.p===p&&['queued','running','review'].includes(t.state)).length,w=tasks.filter(t=>t.p===p&&t.state==='waiting').length;
-  const tip=$('tip');tip.replaceChildren(el('b','',p.name));tip.append(el('div','',`${p.agents.length} agent${p.agents.length>1?'s':''} · ${act} active task${act===1?'':'s'}${w?` · ${w} need${w===1?'s':''} you`:''}`),el('div','tdim','Click to open'))}
+  const tip=$('tip');tip.replaceChildren(el('b','',p.name));tip.append(el('div','',`${p.agents.join(', ')} · ${act} active task${act===1?'':'s'}${w?` · ${w} need${w===1?'s':''} you`:''}`),el('div','tdim','Click to open'))}
 renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];hideHint()});
 renderer.domElement.addEventListener('wheel',hideHint,{passive:true});
 renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!e.buttons)setHov(planetAt(e.clientX,e.clientY))});
@@ -404,31 +471,40 @@ renderer.domElement.addEventListener('pointerup',e=>{
   const p=planetAt(e.clientX,e.clientY);if(p){setHov(null);openProject(p)}
 });
 
-const clock=new THREE.Clock();
+const clock=new THREE.Clock();let needT=0;
+const lerp=THREE.MathUtils.lerp;
+function place(elm,v,w,h){tmp.copy(v).project(cam);elm.style.transform=`translate(${(tmp.x*.5+.5)*w}px,${(-tmp.y*.5+.5)*h}px) translate(-50%,-100%)`}
 function frame(){
   const dt=Math.min(clock.getDelta(),.05),T=clock.elapsedTime,spd=reduce?.25:1;
   if(!cur){
-    P.forEach(p=>{p.a+=dt*p.sp*.35*spd;p.mesh.position.set(Math.cos(p.a)*p.r,0,Math.sin(p.a)*p.r*p.e);p.mesh.scale.setScalar(1+(p.busy.size?Math.sin(T*6)*.15+.2:0))});
-    wires[0].rotation.y+=dt*.25*spd;wires[0].rotation.x+=dt*.1*spd;wires[1].rotation.y-=dt*.15*spd;wires[1].rotation.z+=dt*.08*spd;
-    dust.rotation.y+=dt*.01*spd;sun.scale.setScalar(1+Math.sin(T*2)*.03);
-    for(let i=pulses.length-1;i>=0;i--){const q=pulses[i];const end=q.p.mesh.position;
+    let reviewing=false;
+    if((needT-=dt)<=0){needT=.4;try{reviewing=tasks.some(t=>t.state==='review');P.forEach(p=>{const w=tasks.filter(t=>t.p===p&&t.state==='waiting').length;if(w!==(p.need||0)){p.need=w;renderLabel(p)}})}catch(e){}}
+    const k8=Math.min(1,dt*8);
+    P.forEach(p=>{p.edge.material.opacity=p===hov?1:p.need?.7+Math.sin(T*5)*.3:p.busy.size?.7:.4;
+      p.staff.forEach((s,k)=>{const busy=p.busy.has(s.name),raise=!busy&&p.need&&k===0;
+        s.w+=((busy?1:0)-s.w)*Math.min(1,dt*4);
+        s.scrM.emissiveIntensity=.1+s.w*(1.2+Math.sin(T*9+s.ph)*.15*spd);
+        const ty=Math.sin(T*16*spd+s.ph)*.14*s.w;
+        s.arms[0].rotation.x+=(lerp(.15,1.35,s.w)+ty-s.arms[0].rotation.x)*k8;
+        s.arms[1].rotation.x+=((raise?2.9+Math.sin(T*6*spd)*.15:lerp(.15,1.35,s.w)-ty)-s.arms[1].rotation.x)*k8;
+        s.torso.position.y=.86+(busy?Math.abs(Math.sin(T*7*spd+s.ph))*.015:Math.sin(T*1.5*spd+s.ph)*.01);
+        s.headG.rotation.y=busy?Math.sin(T*.8*spd+s.ph)*.1:raise?0:Math.sin(T*.35*spd+s.ph)*.45;
+        s.headG.rotation.x=busy?-.15:raise?.2:0})});
+    const rs=reviewing?3:1;
+    wires[0].rotation.y+=dt*.6*spd*rs;wires[0].rotation.x+=dt*.2*spd*rs;wires[1].rotation.y-=dt*.35*spd*rs;wires[1].rotation.z+=dt*.15*spd*rs;
+    wires.forEach(w=>w.position.y=2.35+Math.sin(T*1.5)*.06);sun.scale.setScalar(1+Math.sin(T*2)*.04);
+    for(let i=pulses.length-1;i>=0;i--){const q=pulses[i];const end=q.p.anchor;
       if(q.t<1)q.t=Math.min(1,q.t+dt/1.6);else q.fade-=dt*1.5;
       const arr=q.line.geometry.attributes.position.array,n=Math.max(2,Math.round(q.t*SEG));
-      for(let k=0;k<n;k++){const tt=k/(SEG-1);q.back?bez(end,c0.set(0,0,0),tt,tmp):bez(c0.set(0,0,0),end,tt,tmp);tmp.toArray(arr,k*3)}
+      for(let k=0;k<n;k++){const tt=k/(SEG-1);q.back?bez(end,BR,tt,tmp):bez(BR,end,tt,tmp);tmp.toArray(arr,k*3)}
       q.line.geometry.attributes.position.needsUpdate=true;q.line.geometry.setDrawRange(0,n);
-      q.head.position.fromArray(arr,(n-1)*3);q.line.material.opacity=.9*q.fade;q.head.material.opacity=q.fade;
-      if(q.fade<=0){sys.remove(q.line,q.head);q.line.geometry.dispose();pulses.splice(i,1)}}
+      q.head.position.fromArray(arr,(n-1)*3);q.line.material.opacity=.7*q.fade;q.head.material.opacity=q.fade;q.head.children[0].material.opacity=.7*q.fade;
+      if(q.fade<=0){sys.remove(q.line,q.head);q.line.geometry.dispose();q.head.material.dispose();pulses.splice(i,1)}}
     ctl.update();composer.render();
     const w=stage.clientWidth,h=stage.clientHeight;
-    /* sun's on-screen circle (glow included), so labels can be pushed clear of it */
-    sun.getWorldPosition(tmp);tmp.project(cam);const sx=(tmp.x*.5+.5)*w,sy=(-tmp.y*.5+.5)*h;
-    c0.copy(cam.up).multiplyScalar(3.4);sun.getWorldPosition(tmp);tmp.add(c0).project(cam);const sr=Math.abs((-tmp.y*.5+.5)*h-sy);
-    P.forEach(p=>{p.mesh.getWorldPosition(tmp);tmp.y-=.75;tmp.project(cam);const vis=tmp.z<1;p.el.style.display=vis?'':'none';if(!vis)return;
-      let x=(tmp.x*.5+.5)*w,y=(-tmp.y*.5+.5)*h;const lw=p.el.offsetWidth||80,lh=p.el.offsetHeight||34;
-      const cx=x,cy=y+lh/2,dx=cx-sx,dy=cy-sy,dist=Math.hypot(dx,dy)||1,need=sr+Math.hypot(lw,lh)/2*.75;
-      if(dist<need){const k=need/dist;x=sx+dx*k;y=sy+dy*k-lh/2}
-      p.el.style.transform=`translate(${x}px,${y}px) translate(-50%,0)`;
-      if(p===hov){p.mesh.getWorldPosition(tmp);tmp.project(cam);$('tip').style.left=(tmp.x*.5+.5)*w+'px';$('tip').style.top=(-tmp.y*.5+.5)*h+'px'}});
+    P.forEach(p=>{place(p.el,c0.set(p.anchor.x,3.6,p.anchor.z-ZD*.28),w,h);
+      if(p===hov){tmp.copy(p.anchor).project(cam);$('tip').style.left=(tmp.x*.5+.5)*w+'px';$('tip').style.top=(-tmp.y*.5+.5)*h+'px'}});
+    place(blbl,c0.set(0,3.4,-BD*.3),w,h);
   }else{try{drawNet(T)}catch(e){console.error(e)}}
   requestAnimationFrame(frame);
 }
@@ -604,7 +680,7 @@ function refresh(p){status();renderAps();const ae=document.activeElement;if(cur&
 
 /* chat */
 function route(text){const t=text.toLowerCase();let best=null,sc=0;P.forEach(p=>{const s=p.kw.filter(k=>t.includes(k)).length;if(s>sc){sc=s;best=p}});return best||P.reduce((a,b)=>a.busy.size<=b.busy.size?a:b)}
-say('Brain','Hi! Type or speak a request, or queue several. I route each one to a planet, an agent writes a draft, and I review it. Nothing risky goes ahead until you approve it under 🔔. Turn on Autopilot and I\'ll come up with my own tasks too. Add rules under knowledge and every agent follows them.');
+say('Brain','Hi! Type or speak a request, or queue several. I route each one to a team, a staff member writes a draft, and I review it. Nothing risky goes ahead until you approve it under 🔔. Turn on Autopilot and I\'ll come up with my own tasks too. Add rules under knowledge and every agent follows them.');
 async function routeAI(text){try{const v=await askJSON(`You route requests in a small company run by AI agents. Teams:\n${PL()}\n\nOwner's request: ${text}\n\nReturn JSON {"team":"team id","title":"the request rewritten as one short task title"}.`,{modelTier:'quick'});const p=P.find(x=>x.id===v.team);if(p)return[p,String(v.title||text).slice(0,120)]}catch(e){if(e&&e.code)aiErr(e)}return[route(text),text]}
 $('f').addEventListener('submit',async e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;const img=attImg;setAtt(null);say('You',v+(img?'  📷 '+img.name:''),'me');$('q').value='';micBase='';showSug(false);
   let p,title;if(cur)[p,title]=[cur,v];else if(AI){routing++;status();try{[p,title]=await routeAI(v)}finally{routing--}}else[p,title]=[route(v),v];
@@ -739,7 +815,7 @@ setInterval(async()=>{if(!auto||gen||tasks.filter(t=>t.state==='queued').length>
   gen=true;lastGen=Date.now();const ideas=await brainIdeas(1);gen=false;
   ideas.forEach(([p,title])=>{say('',`Brain gave ${p.name} a task: ${title}`,'sys');addTask(p,title,'brain')})},4000);
 let left=7200;
-async function cycle(){left=7200;say('','Brain cycle: reviewing every planet…','sys');P.forEach((p,i)=>setTimeout(()=>pulse(p),i*120));
+async function cycle(){left=7200;say('','Brain cycle: reviewing every team…','sys');P.forEach((p,i)=>setTimeout(()=>pulse(p),i*120));
   const ideas=await brainIdeas(2);ideas.forEach(([p,title])=>{say('',`Brain gave ${p.name} a task: ${title}`,'sys');addTask(p,title,'brain')})}
 $('cyc').onclick=cycle;
 setInterval(()=>{left--;if(left<=0)cycle();const h=Math.floor(left/3600),m=Math.floor(left%3600/60),s=left%60;$('cd').textContent=`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`},1000);
