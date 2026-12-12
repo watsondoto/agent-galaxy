@@ -428,6 +428,12 @@ async function localInit(){if(!/^(localhost|127\.0\.0\.1)$/.test(location.hostna
 async function localPost(path,obj){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Galaxy':'1'},body:JSON.stringify(obj)});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Local server error '+r.status));return j}
 const localAI=async prompt=>({text:(await localPost('/api/claude',{prompt})).text});
+/* Claude on this PC looks at the chosen photo and writes the post from what it actually shows */
+async function writeFromPhoto(t){if(!t.fbImg||AI!==localAI)return;t.fbBusy=true;t.fbNote='Claude is looking at your photo and writing the post…';renderProject();
+  try{const r=await localPost('/api/claude',{image:t.fbImg.b64,imageType:t.fbImg.type,prompt:`Look at this photo and write the final text of ONE Facebook post for a small business Page.\n\nThe owner's request: ${t.title}\n\nCurrent text (keep any real details from it, like day, time or price):\n${t.fbText||''}\n\nRules: describe only what the photo really shows (name the product if you can recognise it). Output only the post text, ready to publish. No options, no numbering, no quotes around it, no notes to the owner, no placeholders like [name] or [link]. 1-4 short sentences, at most 2 hashtags and 2 emoji. Write in the same language as the owner's request.`});
+    const v=String(r.text||'').trim().replace(/^["“]+|["”]+$/g,'');if(v){t.fbText=v;t.fbNote='Claude wrote this from your photo. Edit it as you like.'}}
+  catch(e){t.fbNote='Could not write from the photo: '+((e&&e.message)||'error')}
+  t.fbBusy=false;if(t.fb)renderProject()}
 /* Outside claude.ai (e.g. GitHub Pages): optional own Anthropic API key, kept only in this browser */
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 async function keyAI(key){
@@ -721,9 +727,9 @@ function renderProject(){const p=cur,ts=tasks.filter(t=>t.p===p);
           const pl=el('small','ks',t.fbImg?'📷 '+t.fbImg.name:'Photo (optional): JPG or PNG, under 4 MB');
           fi.onchange=()=>{const f=fi.files[0];if(!f){t.fbImg=null;pl.textContent='Photo (optional): JPG or PNG, under 4 MB';return}
             if(!/^image\/(jpeg|png)$/.test(f.type)||f.size>4194304){fi.value='';t.fbImg=null;pl.textContent='That photo must be JPG or PNG, under 4 MB.';return}
-            const rd=new FileReader();rd.onload=()=>{t.fbImg={name:f.name,type:f.type,b64:String(rd.result).split(',')[1]};pl.textContent='📷 '+f.name};rd.readAsDataURL(f)};
-          ph.append(fi);box.append(pl,ph);
-          const y=el('button','yes',t.fbImg?'Approve and post now (with photo)':'Approve and post now');fi.addEventListener('change',()=>setTimeout(()=>{y.textContent=t.fbImg?'Approve and post now (with photo)':'Approve and post now'},50));
+            const rd=new FileReader();rd.onload=()=>{t.fbText=ta.value;t.fbImg={name:f.name,type:f.type,b64:String(rd.result).split(',')[1]};pl.textContent='📷 '+f.name;if(AI===localAI)writeFromPhoto(t);else renderProject()};rd.readAsDataURL(f)};
+          ph.append(fi);if(t.fbImg&&AI===localAI){const w=el('button','copy',t.fbBusy?'Writing…':'✍️ Write from photo');w.disabled=!!t.fbBusy;w.onclick=ev=>{ev.stopPropagation();t.fbText=ta.value;writeFromPhoto(t)};ph.append(w)}box.append(pl,ph);if(t.fbBusy){ta.disabled=true}
+          const y=el('button','yes',t.fbImg?'Approve and post now (with photo)':'Approve and post now');if(t.fbBusy)y.disabled=true;fi.addEventListener('change',()=>setTimeout(()=>{y.textContent=t.fbImg?'Approve and post now (with photo)':'Approve and post now'},50));
           y.onclick=async ev=>{ev.stopPropagation();const v=ta.value.trim();if(!v)return;y.disabled=true;n.disabled=true;y.textContent='Posting…';
             try{const r=await localPost('/api/fb-post',{message:v,image:t.fbImg&&t.fbImg.b64,imageType:t.fbImg&&t.fbImg.type});
               const m=say('',`📣 Posted to Facebook: "${short(v.replace(/\s+/g,' '))}"${t.fbImg?' with photo':''} `,'sys');
