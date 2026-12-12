@@ -269,8 +269,8 @@ renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]
 renderer.domElement.addEventListener('pointerup',e=>{
   if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
   const r=renderer.domElement.getBoundingClientRect();ms.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
-  ray.setFromCamera(ms,cam);const hit=ray.intersectObjects(P.map(p=>p.mesh))[0];
-  if(hit)openProject(hit.object.userData.p);
+  ray.setFromCamera(ms,cam);
+  for(const h of ray.intersectObjects(P.map(p=>p.mesh),true)){let o=h.object;while(o&&!o.userData.p)o=o.parent;if(o){openProject(o.userData.p);return}}
 });
 
 const clock=new THREE.Clock();
@@ -290,7 +290,7 @@ function frame(){
     ctl.update();composer.render();
     const w=stage.clientWidth,h=stage.clientHeight;
     P.forEach(p=>{p.mesh.getWorldPosition(tmp);tmp.y-=.75;tmp.project(cam);const vis=tmp.z<1;p.el.style.display=vis?'':'none';if(vis)p.el.style.transform=`translate(${(tmp.x*.5+.5)*w}px,${(-tmp.y*.5+.5)*h}px) translate(-50%,0)`});
-  }else drawNet(T);
+  }else{try{drawNet(T)}catch(e){console.error(e)}}
   requestAnimationFrame(frame);
 }
 
@@ -446,8 +446,8 @@ setInterval(()=>{left--;if(left<=0)cycle();const h=Math.floor(left/3600),m=Math.
 
 /* ---------- project view ---------- */
 let cur=null;const net=$('net'),nx=net.getContext('2d');
-function openProject(p){cur=p;$('proj').classList.add('on');labels.style.display='none';$('q').placeholder=`Ask ${p.name}…`;renderProject();sizeNet()}
-function closeProject(){if(!cur)return;cur=null;$('proj').classList.remove('on');labels.style.display='';$('q').placeholder='Tell the brain… (you can queue several)'}
+function openProject(p){if(!p)return;cur=p;$('proj').classList.add('on');labels.style.display='none';$('q').placeholder=`Ask ${p.name}…`;sizeNet();try{renderProject()}catch(e){console.error(e)}}
+function closeProject(){if(!cur&&!$('proj').classList.contains('on'))return;cur=null;$('proj').classList.remove('on');labels.style.display='';$('q').placeholder='Tell the brain… (you can queue several)'}
 $('back').onclick=closeProject;
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 const SL={queued:'queued',running:'running',review:'in review',waiting:'needs you',done:'done',rejected:'rejected',failed:'failed'};
