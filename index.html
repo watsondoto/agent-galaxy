@@ -18,9 +18,34 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
 button{font:inherit;color:inherit}
-.app{display:grid;grid-template-rows:auto 1fr;height:100vh;height:100dvh}
-header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line);background:#120a17}
-.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.app{display:grid;grid-template-rows:auto auto 1fr;height:100vh;height:100dvh}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:#120a17}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;flex:0 1 auto}
+.pills{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:0 1 auto}
+.pills::-webkit-scrollbar{display:none}
+.chip.st{cursor:default}
+.pills .chip{flex:none}
+@media(max-width:500px){.lbl{font-size:11px;padding:1px 5px}.lbl small{display:none}}
+#bell .n:not([data-z="1"]){animation:pop .5s ease-out}
+#bell:has(.n:not([data-z="1"])){border-color:var(--rose);background:#2a1424}
+@keyframes pop{0%{transform:scale(1.6)}100%{transform:scale(1)}}
+#brandsub.lnk{cursor:pointer;text-decoration:underline;text-decoration-color:var(--dusk);text-underline-offset:2px}
+#brandsub.lnk:hover{color:var(--ink)}
+.tabs{display:none}
+main{grid-row:3}
+.tip{position:absolute;z-index:3;pointer-events:none;background:#1a1121f0;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px;line-height:1.4;transform:translate(-50%,calc(-100% - 14px));white-space:nowrap}
+.tip b{font-size:13px}
+.m.sys.lnk{cursor:pointer;border:1px solid #ff8fa366;color:var(--ink)}
+.m.sys.lnk:hover,.m.sys.lnk:focus-visible{background:#2a1424;outline:none;border-color:var(--rose)}
+.brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.tip .tdim{color:var(--dim);font-size:11px}
+.hint{transition:opacity .8s}.hint.gone{opacity:0}
+.reset{position:absolute;right:12px;bottom:12px;z-index:2;background:#160e1ccc;border:1px solid var(--line);border-radius:999px;color:var(--dim);font-size:12px;padding:6px 11px;min-height:32px;cursor:pointer}
+.reset:hover,.reset:focus-visible{color:var(--ink);border-color:var(--dusk);outline:none}
+.stage:has(.proj.on) .reset{display:none}
+.sugt{align-self:flex-start;margin:0 12px 2px;background:none;border:0;color:var(--dim);font-size:12px;cursor:pointer;padding:4px 0;text-decoration:underline;text-underline-offset:2px}
+.sugt:hover{color:var(--ink)}
+@media(hover:none){.kbd{display:none}}
 .orb{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6d8,#ffb347 45%,#ff6a3d 80%);box-shadow:0 0 18px #ffb34788;flex:none}
 .brand b{font:600 16px 'Inter Tight',sans-serif;display:block}
 .brand small{color:var(--dim);font-size:12px}
@@ -37,8 +62,9 @@ header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 16px;
 main{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
 .stage{position:relative;overflow:hidden;min-height:0}
 .stage>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
-.lbl{position:absolute;left:0;top:0;pointer-events:none;text-align:center;white-space:nowrap;font:600 12px Inter,sans-serif;text-shadow:0 1px 6px #000}
-.lbl small{display:block;font-weight:400;color:var(--dim);font-size:11px}
+.lbl{position:absolute;left:0;top:0;pointer-events:none;text-align:center;white-space:nowrap;font:600 12px Inter,sans-serif;text-shadow:0 1px 4px #000;background:#0a060ead;border-radius:7px;padding:2px 7px}
+.lbl small{display:block;font-weight:400;color:#c2b4cf;font-size:11px}
+.lbl.hov{background:#1a1121e6;outline:1px solid var(--line)}
 .hint{position:absolute;left:16px;bottom:14px;color:var(--dim);font-size:12px;pointer-events:none}
 .pop{position:absolute;right:12px;top:12px;width:min(360px,calc(100% - 24px));max-height:75%;overflow-y:auto;background:#1a1121;border:1px solid var(--line);border-radius:14px;padding:12px;z-index:6;display:none;box-shadow:0 18px 40px #0008}
 .pop.on{display:block}
@@ -119,27 +145,49 @@ input[type=text]:focus{outline:2px solid var(--dusk);outline-offset:0}
 .sug button{background:none;border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:5px 10px;font-size:12px;cursor:pointer;min-height:30px}
 .sug button:hover{color:var(--ink);border-color:var(--dusk)}
 .note{color:var(--dim);font-size:11px;padding:0 16px 10px}
-@media(max-width:860px){body{overflow:auto}.app{height:auto}main{grid-template-columns:1fr}.stage{height:68vh;min-height:420px}aside{border-left:0;border-top:1px solid var(--line);height:70vh}}
+@media(max-width:1100px){.brand small{display:none}}
+@media(max-width:860px){
+  main{grid-template-columns:1fr}
+  main[data-tab=g] aside,main[data-tab=a] .stage{display:none}
+  aside{border-left:0}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);background:#120a17}
+  .tabs button{min-height:44px;background:none;border:0;border-bottom:2px solid transparent;font-weight:600;font-size:14px;color:var(--dim);cursor:pointer}
+  .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--gold)}
+  .tabs .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--rose);vertical-align:middle;margin-left:4px}
+  .stage>canvas{touch-action:none}
+  header{padding:8px 10px;gap:8px}
+  .brand b{display:none}
+  .chip{min-height:44px}
+  .chip.st{display:none}
+  .sug button,.sugt,.reset,.row button{min-height:44px}
+  .reset{bottom:10px;right:10px}
+  .hint{right:130px}
+}
 @media(max-width:700px){.proj{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1.1fr)}.pl{border-right:0;border-bottom:1px solid var(--line);order:2}.pr{order:1}}
-@media(max-width:600px){.brand small{display:none}.chip{font-size:12px;padding:5px 9px}.legend{display:none}}
+@media(max-width:600px){.chip{font-size:12px;padding:5px 10px}.legend{display:none}}
 </style>
 </head>
 <body>
 <div class="app">
   <header>
     <div class="brand"><div class="orb"></div><div><b>Agent OS · AI brain</b><small id="brandsub">Connecting…</small></div></div>
-    <button class="chip" id="kb" title="Knowledge items the agents share"><i></i><span id="kn">47</span> knowledge</button>
-    <span class="chip" title="Tasks running now">⚙ <span id="rn">0</span> running</span>
-    <span class="chip" title="Tasks finished this session">✓ <span id="dn">0</span> done</span>
-    <button class="chip" id="bell" title="Actions waiting for your approval">🔔 <span class="n" id="bn">0</span></button>
-    <button class="chip" id="auto" aria-pressed="false" title="Brain creates, reviews and approves its own low-risk tasks"><span class="sw"></span>Autopilot</button>
+    <div class="pills">
+    <button class="chip" id="bell" aria-label="Approvals waiting: 0" title="Approvals waiting: drafts that need your OK">🔔 Needs you <span class="n" id="bn">0</span></button>
+    <button class="chip" id="kb" title="Knowledge and rules every agent reads"><i></i><span id="kn">0</span> knowledge</button>
+    <span class="chip st" title="Tasks being drafted or reviewed right now">⚙ <span id="rn">0</span> running</span>
+    <span class="chip st" title="Tasks approved this session">✓ <span id="dn">0</span> done</span>
+    <button class="chip" id="auto" aria-pressed="false" title="Autopilot: the brain creates its own tasks and approves the safe ones. Risky ones still wait for you."><span class="sw"></span>Autopilot</button>
     <button class="chip" id="keychip" hidden title="Use your own Anthropic API key">🔑 <span id="keylbl">API key</span></button>
-    <button class="chip" id="cyc" title="Run the brain cycle now">Cycle · <span id="cd">2:00:00</span></button>
+    <button class="chip" id="cyc" title="Every 2 hours the brain reviews all planets and suggests tasks. Click to run it now.">⟳ Next check-in <span id="cd">2:00:00</span></button>
+    </div>
   </header>
-  <main>
+  <nav class="tabs" id="tabs" role="tablist"><button role="tab" id="tg" aria-selected="true">Galaxy</button><button role="tab" id="ta" aria-selected="false">Assistant <span class="dot" id="adot" hidden></span></button></nav>
+  <main id="main" data-tab="g">
     <div class="stage" id="stage">
       <div id="labels"></div>
-      <div class="hint">Drag to orbit · scroll to zoom · click a planet to open it</div>
+      <div class="hint" id="hint">Drag to orbit · scroll to zoom · click a planet to open it</div>
+      <div class="tip" id="tip" hidden></div>
+      <button class="reset" id="reset" title="Reset the view">⤾ Reset view</button>
       <div class="proj" id="proj">
         <div class="pl">
           <button class="back" id="back">← Galaxy</button>
@@ -163,10 +211,11 @@ input[type=text]:focus{outline:2px solid var(--dusk);outline-offset:0}
         <div class="row"><button id="keydel" hidden>Remove key</button></div></div>
     </div>
     <aside>
-      <div class="ah"><div><b>AI assistant</b><br><small id="st">Idle</small></div><small>press / to type</small></div>
+      <div class="ah"><div><b>AI assistant</b><br><small id="st" aria-live="polite">Idle</small></div><small class="kbd">press / to type</small></div>
       <div class="log" id="log"></div>
       <div class="sug" id="sug"></div>
-      <form id="f"><button type="button" class="mic" id="mic" hidden aria-label="Speak" aria-pressed="false">🎙</button><input type="text" id="q" placeholder="Tell the brain… (you can queue several)" autocomplete="off" aria-label="Message"><button class="send" aria-label="Send">↑</button></form>
+      <button type="button" class="sugt" id="sugt" hidden aria-expanded="false">Show suggestions</button>
+      <form id="f"><button type="button" class="mic" id="mic" hidden aria-label="Speak" aria-pressed="false">🎙</button><input type="text" id="q" placeholder="Tell the brain…" autocomplete="off" aria-label="Message"><button class="send" aria-label="Send">↑</button></form>
       <div class="note" id="note">Claude isn't reachable here, so agent work is simulated.</div>
     </aside>
   </main>
@@ -261,16 +310,35 @@ function pulse(p,back=false){
 const tmp=new THREE.Vector3(),c0=new THREE.Vector3(),c1=new THREE.Vector3();
 function bez(a,b,t,out){c1.copy(a).add(b).multiplyScalar(.5);c1.y+=2+a.distanceTo(b)*.18;const u=1-t;return out.set(0,0,0).addScaledVector(a,u*u).addScaledVector(c1,2*u*t).addScaledVector(b,t*t)}
 
-function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);composer.setSize(w,h);bloom.resolution.set(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+/* fit the camera so the outermost orbit (plus room for its labels) is on screen */
+const RING=[...Array(48)].map((_,k)=>{const t=k/48*Math.PI*2;return new THREE.Vector3(Math.cos(t)*14.8,0,Math.sin(t)*14.8)});
+function fit(){sys.updateMatrixWorld();const dir=cam.position.clone().normalize(),v=new THREE.Vector3();
+  for(let d=16;d<=120;d+=1){cam.position.copy(dir).multiplyScalar(d);cam.lookAt(0,0,0);cam.updateMatrixWorld();
+    if(RING.every(p=>{v.copy(p).applyMatrix4(sys.matrixWorld).project(cam);return Math.abs(v.x)<.9&&v.y>-.82&&v.y<.86})){ctl.maxDistance=Math.max(60,d*1.4);return}}}
+let lastW=0,lastH=0;
+function size(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);composer.setSize(w,h);bloom.resolution.set(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
+  if(Math.abs(w-lastW)>40||Math.abs(h-lastH)>40){fit();lastW=w;lastH=h}}
 const ro=new ResizeObserver(size);ro.observe(stage);size();
+$('reset').onclick=()=>{cam.position.set(0,13,26);ctl.target.set(0,0,0);fit();ctl.update()};
 
-const ray=new THREE.Raycaster(),ms=new THREE.Vector2();let down=null;
-renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+const ray=new THREE.Raycaster(),ms=new THREE.Vector2();let down=null,hov=null;
+const touch=matchMedia('(hover:none)').matches;
+if(touch)$('hint').textContent='Drag to orbit · pinch to zoom · tap a planet';
+function hideHint(){$('hint').classList.add('gone')}
+function planetAt(x,y){const r=renderer.domElement.getBoundingClientRect();ms.set((x-r.left)/r.width*2-1,-(y-r.top)/r.height*2+1);
+  ray.setFromCamera(ms,cam);
+  for(const h of ray.intersectObjects(P.map(p=>p.mesh),true)){let o=h.object;while(o&&!o.userData.p)o=o.parent;if(o)return o.userData.p}return null}
+function setHov(p){if(p===hov)return;if(hov)hov.el.classList.remove('hov');hov=p;renderer.domElement.style.cursor=p?'pointer':'';
+  if(p){p.el.classList.add('hov');renderTip()}$('tip').hidden=!p}
+function renderTip(){const p=hov;if(!p)return;const act=tasks.filter(t=>t.p===p&&['queued','running','review'].includes(t.state)).length,w=tasks.filter(t=>t.p===p&&t.state==='waiting').length;
+  const tip=$('tip');tip.replaceChildren(el('b','',p.name));tip.append(el('div','',`${p.agents.length} agent${p.agents.length>1?'s':''} · ${act} active task${act===1?'':'s'}${w?` · ${w} need${w===1?'s':''} you`:''}`),el('div','tdim','Click to open'))}
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];hideHint()});
+renderer.domElement.addEventListener('wheel',hideHint,{passive:true});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!e.buttons)setHov(planetAt(e.clientX,e.clientY))});
+renderer.domElement.addEventListener('pointerleave',()=>setHov(null));
 renderer.domElement.addEventListener('pointerup',e=>{
   if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
-  const r=renderer.domElement.getBoundingClientRect();ms.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
-  ray.setFromCamera(ms,cam);
-  for(const h of ray.intersectObjects(P.map(p=>p.mesh),true)){let o=h.object;while(o&&!o.userData.p)o=o.parent;if(o){openProject(o.userData.p);return}}
+  const p=planetAt(e.clientX,e.clientY);if(p){setHov(null);openProject(p)}
 });
 
 const clock=new THREE.Clock();
@@ -289,7 +357,15 @@ function frame(){
       if(q.fade<=0){sys.remove(q.line,q.head);q.line.geometry.dispose();pulses.splice(i,1)}}
     ctl.update();composer.render();
     const w=stage.clientWidth,h=stage.clientHeight;
-    P.forEach(p=>{p.mesh.getWorldPosition(tmp);tmp.y-=.75;tmp.project(cam);const vis=tmp.z<1;p.el.style.display=vis?'':'none';if(vis)p.el.style.transform=`translate(${(tmp.x*.5+.5)*w}px,${(-tmp.y*.5+.5)*h}px) translate(-50%,0)`});
+    /* sun's on-screen circle (glow included), so labels can be pushed clear of it */
+    sun.getWorldPosition(tmp);tmp.project(cam);const sx=(tmp.x*.5+.5)*w,sy=(-tmp.y*.5+.5)*h;
+    c0.copy(cam.up).multiplyScalar(3.4);sun.getWorldPosition(tmp);tmp.add(c0).project(cam);const sr=Math.abs((-tmp.y*.5+.5)*h-sy);
+    P.forEach(p=>{p.mesh.getWorldPosition(tmp);tmp.y-=.75;tmp.project(cam);const vis=tmp.z<1;p.el.style.display=vis?'':'none';if(!vis)return;
+      let x=(tmp.x*.5+.5)*w,y=(-tmp.y*.5+.5)*h;const lw=p.el.offsetWidth||80,lh=p.el.offsetHeight||34;
+      const cx=x,cy=y+lh/2,dx=cx-sx,dy=cy-sy,dist=Math.hypot(dx,dy)||1,need=sr+Math.hypot(lw,lh)/2*.75;
+      if(dist<need){const k=need/dist;x=sx+dx*k;y=sy+dy*k-lh/2}
+      p.el.style.transform=`translate(${x}px,${y}px) translate(-50%,0)`;
+      if(p===hov){p.mesh.getWorldPosition(tmp);tmp.project(cam);$('tip').style.left=(tmp.x*.5+.5)*w+'px';$('tip').style.top=(-tmp.y*.5+.5)*h+'px'}});
   }else{try{drawNet(T)}catch(e){console.error(e)}}
   requestAnimationFrame(frame);
 }
@@ -326,7 +402,10 @@ function saveLocalKnow(){if(standalone)ls.set('galaxy.know',JSON.stringify(know.
 })();
 function mode(){
   $('note').textContent=AI?(standalone?'Agents run on Claude with your API key (billed to your Anthropic account). They only write drafts: nothing is sent, posted or paid.':'Agents run on Claude and only write drafts: nothing is sent, posted or paid.'):(standalone?'Agent work is simulated. Add your Anthropic API key (🔑 above) to run real agents.':'Claude isn\'t reachable here, so agent work is simulated.');
-  $('brandsub').textContent=AI?'Agents powered by Claude · brain takes initiative':(standalone?'Simulation mode · add an API key for real agents':'Simulation mode')}
+  const b=$('brandsub'),lnk=standalone&&!AI;b.textContent=AI?'Agents powered by Claude · brain takes initiative':(standalone?'Simulation mode · add an API key for real agents':'Simulation mode');
+  b.classList.toggle('lnk',lnk);if(lnk){b.setAttribute('role','button');b.tabIndex=0}else{b.removeAttribute('role');b.removeAttribute('tabindex')}}
+$('brandsub').onclick=e=>{if(!$('brandsub').classList.contains('lnk'))return;e.stopPropagation();$('pop').classList.remove('on');$('kpop').classList.remove('on');$('keypop').classList.add('on');$('keyin').focus()};
+$('brandsub').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('brandsub').click()}};
 function renderKey(){const has=!!ls.get('galaxy.apiKey');$('keylbl').textContent=has?'Key ✓':'API key';$('keydel').hidden=!has;$('keyst').textContent=has?(AI?'Key saved in this browser. Agents run on Claude.':'Key saved, but Claude could not be loaded.'):'No key yet: agents are simulated.'}
 const KP=()=>'data/users/'+UID;
 async function loadKnow(){let tm;const to=new Promise((_,r)=>tm=setTimeout(()=>r(new Error('timeout')),10000));
@@ -347,8 +426,14 @@ const PL=()=>P.map(p=>`${p.id}: ${p.name} (${p.desc}; agents: ${p.agents.join(',
 
 const tasks=[];let tid=0,doneN=0,auto=false;const maxRun=()=>AI?2:4;
 const log=$('log');
-function sayLive(who){const d=document.createElement('div');d.className='m';const w=document.createElement('span');w.className='who';w.textContent=who;const tx=document.createTextNode('Thinking…');d.append(w,tx);log.append(d);log.scrollTop=log.scrollHeight;return s=>{tx.data=s;log.scrollTop=log.scrollHeight}}
-function say(who,text,cls=''){const d=document.createElement('div');d.className='m '+cls;if(who){const w=document.createElement('span');w.className='who';w.textContent=who;d.append(w)}d.append(document.createTextNode(text));log.append(d);while(log.children.length>80)log.firstChild.remove();log.scrollTop=log.scrollHeight}
+function sayLive(who){const d=document.createElement('div');d.className='m';const w=document.createElement('span');w.className='who';w.textContent=who;const tx=document.createTextNode('Thinking…');d.append(w,tx);log.append(d);log.scrollTop=log.scrollHeight;unseen();return s=>{tx.data=s;log.scrollTop=log.scrollHeight}}
+function say(who,text,cls=''){const d=document.createElement('div');d.className='m '+cls;if(who){const w=document.createElement('span');w.className='who';w.textContent=who;d.append(w)}d.append(document.createTextNode(text));log.append(d);while(log.children.length>80)log.firstChild.remove();log.scrollTop=log.scrollHeight;unseen();return d}
+/* mobile: dot on the Assistant tab when something new arrives while the galaxy is showing */
+function unseen(){const m=$('main');if(m&&m.dataset.tab==='g'&&$('tabs').offsetParent)$('adot').hidden=false}
+function setTab(t){$('main').dataset.tab=t;$('tg').setAttribute('aria-selected',t==='g');$('ta').setAttribute('aria-selected',t==='a');if(t==='a'){$('adot').hidden=true;log.scrollTop=log.scrollHeight}}
+$('tg').onclick=()=>setTab('g');$('ta').onclick=()=>setTab('a');
+/* open a task's planet with its draft expanded */
+function openTask(t){if($('tabs').offsetParent)setTab('g');$('pop').classList.remove('on');t.open=true;openProject(t.p)}
 const short=s=>s.length>60?s.slice(0,57)+'…':s;
 const RISKY=['send','pay','publish','post the','refund','raise','transfer','buy'];
 function addTask(p,title,by,parent=null,risk=null){
@@ -363,7 +448,18 @@ function pump(){
 function release(t){t.p.busy.delete(t.agent);renderLabel(t.p);pulse(t.p,true)}
 function simWork(t){const p=t.p,work=2600+Math.random()*2600;
   setTimeout(()=>{t.state='review';refresh(p)},work);
-  setTimeout(()=>{release(t);t.draft='(Simulated. Open this page on claude.ai and Claude writes the real draft.)';settle(t,{risk:t.risk,ok:true,note:'',learned:'',followup:''})},work+1500)}
+  setTimeout(()=>{release(t);t.draft=simDraft(t)+'\n\n'+(standalone?'Simulated: add an API key for real output.':'Simulated: Claude isn\'t available right now.');settle(t,{risk:t.risk,ok:true,note:'',learned:'',followup:''})},work+1500)}
+/* realistic sample drafts for simulation mode, one style per planet */
+const SIM={
+  fin:t=>`${t}\n\n• Income this period: 4,820,000₮ (12 payments)\n• Spending: 3,150,000₮; biggest items rent, ads, software\n• 2 subscriptions unused for 60+ days: design tool, old email plan\n• Suggestion: cancel both and save about 95,000₮ a month\n\nFigures are placeholders; check them against the bank statement.`,
+  sal:t=>`${t}\n\nHi [name],\n\nThanks again for your interest last week. I've put together the options we talked about and can hold this price until Friday. Would a 15-minute call on Thursday work to go through it?\n\nBest,\n[your name]`,
+  mkt:t=>`${t}\n\n1. "New drop, same streets. Limited pairs, Saturday 10:00." #sneakers\n2. "Built for the city, made to stand out. Which colour are you taking?"\n3. "3 days left. Set a reminder so you don't miss it."\n\nPost times: Thu 19:00, Fri 12:00, Sat 09:00.`,
+  res:t=>`${t}\n\n• Competitor A: mid price, fast delivery, weak reviews on support\n• Competitor B: cheapest, small range, strong on Instagram\n• Competitor C: premium, best reviews, slow replies\n\nTakeaway: compete on support speed and the range we already have.`,
+  cus:t=>`${t}\n\nHi [name],\n\nSorry about the trouble with your order. I've checked it and we'll send a replacement this week at no cost. If you'd rather have a refund, just reply and I'll arrange it.\n\nThanks for your patience,\n[your name]`,
+  ops:t=>`${t}\n\nMeeting minutes · [date]\nAttendees: [names]\n\n1. Launch date: agreed for Friday\n2. Ads: [name] prepares 3 options by Wednesday\n3. Budget: review next week\n\nActions\n• [name]: ad options, Wed\n• [name]: supplier call, Thu\n\nFill in the names and dates from your notes.`,
+  fit:t=>`${t}\n\nMon: upper body 45 min\nTue: 30 min easy run\nWed: rest or walk\nThu: lower body 45 min\nFri: intervals 20 min\nSat: long walk or hike\nSun: rest\n\nAdjust the weights to what felt hard last week.`,
+  gol:t=>`${t}\n\nThis month\n• Goal: [your 2027 goal]\n• Step 1: one measurable thing to finish by the 15th\n• Step 2: a weekly 30-minute check-in every Sunday\n• Watch out for: weeks with travel; plan a smaller step for those\n\nNext review: [date].`};
+function simDraft(t){return(SIM[t.p.id]||(x=>x))(t.title)}
 async function realWork(t){const p=t.p;const live=sayLive(`${p.name} · ${t.agent}`);
   try{
     const r=await AI(`You are "${t.agent}", an AI agent on the ${p.name} team (${p.desc}) of a small company run by AI agents for one human owner.\n\nThe owner's rules and saved knowledge:\n${ctx(p)}\n\nTask: ${t.title}\n\nDo the task now as a ready-to-use draft the owner can review. You cannot browse, send, post or pay, so write the actual content (messages, plans, lists, copy, figures to check) instead of describing it. If facts are missing, state brief assumptions. Plain text, under 170 words, no preamble.`,{onText:({text})=>live(text),cache:false});
@@ -374,27 +470,36 @@ async function realWork(t){const p=t.p;const live=sayLive(`${p.name} · ${t.agen
   }catch(e){release(t);t.state='failed';t.note=(e&&e.message)||'error';aiErr(e);refresh(p);pump()}}
 function settle(t,v){const p=t.p;Object.assign(t,v);
   if(auto&&v.risk==='low'&&v.ok)finish(t,'brain reviewed and approved it');
-  else{t.state='waiting';say('',`🔔 ${p.name}: ${short(t.title)} · ${!v.ok?'brain has doubts: '+(v.note||'check it'):v.risk==='high'?'risky, needs you':'ready for your review'}`,'sys')}
+  else{t.state='waiting';const d=say('',`🔔 ${p.name}: ${short(t.title)} · ${!v.ok?'brain has doubts: '+(v.note||'check it'):v.risk==='high'?'risky, needs you':'ready for your review'} · click to open`,'sys lnk');
+    d.setAttribute('role','button');d.tabIndex=0;d.title='Open this draft';d.onclick=()=>openTask(t);d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTask(t)}}}
   refresh(p);pump()}
 function finish(t,why){t.state='done';doneN++;remember('fact',t.learned||('Done: '+t.title),t.p.id);say('',`✓ ${t.p.name}: ${short(t.title)} · ${why} (+1 knowledge)`,'sys');
   if(auto&&t.depth<3){const next=t.followup||(!AI&&Math.random()<.5?pick(t.p.ideas.filter(i=>i[0]!==t.title))[0]:'');if(next)setTimeout(()=>{if(auto)addTask(t.p,next.slice(0,120),'brain',t)},900)}}
 function decide(t,yes){if(t.state!=='waiting')return;if(yes)finish(t,'approved by you');else{t.state='rejected';say('',`✕ ${t.p.name}: ${short(t.title)} · rejected`,'sys')}refresh(t.p)}
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-function status(){const r=running(),q=tasks.filter(t=>t.state==='queued').length;$('st').textContent=(r?r+' running':'Idle')+(q?' · '+q+' queued':'')+(auto?' · autopilot on':'');$('rn').textContent=r;$('dn').textContent=doneN;$('kn').textContent=know.length}
+let routing=0;
+function status(){const r=running(),q=tasks.filter(t=>t.state==='queued').length,w=tasks.filter(t=>t.state==='waiting').length;
+  const dr=tasks.filter(t=>t.state==='running'),rv=tasks.filter(t=>t.state==='review');
+  const now=routing?'Routing your request…':dr.length?`Drafting… (${[...new Set(dr.map(t=>t.p.name))].join(', ')})`:rv.length?'Reviewing the draft…':w?`Waiting for your approval (${w})`:'Idle';
+  $('st').textContent=now+(q?' · '+q+' queued':'')+(auto?' · autopilot on':'');$('rn').textContent=r;$('dn').textContent=doneN;$('kn').textContent=know.length;if(hov)renderTip()}
 function refresh(p){status();renderAps();if(cur&&(!p||cur===p))renderProject()}
 
 /* chat */
 function route(text){const t=text.toLowerCase();let best=null,sc=0;P.forEach(p=>{const s=p.kw.filter(k=>t.includes(k)).length;if(s>sc){sc=s;best=p}});return best||P.reduce((a,b)=>a.busy.size<=b.busy.size?a:b)}
 say('Brain','Hi! Type or speak a request, or queue several. I route each one to a planet, an agent writes a draft, and I review it. Nothing risky goes ahead until you approve it under 🔔. Turn on Autopilot and I\'ll come up with my own tasks too. Add rules under knowledge and every agent follows them.');
 async function routeAI(text){try{const v=await askJSON(`You route requests in a small company run by AI agents. Teams:\n${PL()}\n\nOwner's request: ${text}\n\nReturn JSON {"team":"team id","title":"the request rewritten as one short task title"}.`,{modelTier:'quick'});const p=P.find(x=>x.id===v.team);if(p)return[p,String(v.title||text).slice(0,120)]}catch(e){if(e&&e.code)aiErr(e)}return[route(text),text]}
-$('f').addEventListener('submit',async e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;say('You',v,'me');$('q').value='';micBase='';
-  const [p,title]=cur?[cur,v]:AI?await routeAI(v):[route(v),v];say('Brain',`Sending to ${p.name}: ${title}`);addTask(p,title,'you')});
+$('f').addEventListener('submit',async e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;say('You',v,'me');$('q').value='';micBase='';showSug(false);
+  let p,title;if(cur)[p,title]=[cur,v];else if(AI){routing++;status();try{[p,title]=await routeAI(v)}finally{routing--}}else[p,title]=[route(v),v];
+  say('Brain',`Sending to ${p.name}: ${title}`);addTask(p,title,'you')});
 const SUG=['Prepare minutes for today\'s meeting','Draft 3 Instagram posts for the sneaker drop','Check this month\'s budget','Plan my workouts for next week'];
 $('sug').replaceChildren(...SUG.map(s=>{const b=document.createElement('button');b.type='button';b.textContent=s;b.onclick=()=>{$('q').value=s;$('f').requestSubmit()};return b}));
+/* suggestions collapse after the first message, behind a toggle */
+function showSug(on){$('sug').hidden=!on;$('sugt').hidden=false;$('sugt').textContent=on?'Hide suggestions':'Show suggestions';$('sugt').setAttribute('aria-expanded',on)}
+$('sugt').onclick=()=>showSug($('sug').hidden);
 addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement!==$('q')){e.preventDefault();$('q').focus()}if(e.key==='Escape'){$('pop').classList.remove('on');closeProject()}});
 
 /* approvals */
-function renderAps(){const w=tasks.filter(t=>t.state==='waiting');$('bn').textContent=w.length;$('bn').dataset.z=w.length?0:1;
+function renderAps(){const w=tasks.filter(t=>t.state==='waiting');$('bn').textContent=w.length;$('bn').dataset.z=w.length?0:1;$('bell').setAttribute('aria-label',`Approvals waiting: ${w.length}`);
   if(!w.length){$('apl').innerHTML='<div class="empty">Nothing waiting.</div>';return}
   $('apl').replaceChildren(...w.map(t=>{const d=el('div','ap');d.append(el('b','',`${t.p.name} · ${t.agent}`),el('small','',t.title));
     if(t.risk==='high')d.append(el('div','risk','Risky: affects money, other people or is hard to undo'));
@@ -447,7 +552,7 @@ setInterval(()=>{left--;if(left<=0)cycle();const h=Math.floor(left/3600),m=Math.
 /* ---------- project view ---------- */
 let cur=null;const net=$('net'),nx=net.getContext('2d');
 function openProject(p){if(!p)return;cur=p;$('proj').classList.add('on');labels.style.display='none';$('q').placeholder=`Ask ${p.name}…`;sizeNet();try{renderProject()}catch(e){console.error(e)}}
-function closeProject(){if(!cur&&!$('proj').classList.contains('on'))return;cur=null;$('proj').classList.remove('on');labels.style.display='';$('q').placeholder='Tell the brain… (you can queue several)'}
+function closeProject(){if(!cur&&!$('proj').classList.contains('on'))return;cur=null;$('proj').classList.remove('on');labels.style.display='';$('q').placeholder='Tell the brain…'}
 $('back').onclick=closeProject;
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 const SL={queued:'queued',running:'running',review:'in review',waiting:'needs you',done:'done',rejected:'rejected',failed:'failed'};
