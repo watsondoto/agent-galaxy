@@ -317,7 +317,7 @@ const P = [
   {id:'gol',name:'2027 goals',color:'#ff5a6e',r:14.0,sp:.05,desc:'Yearly goals and habits',agents:['Planner','Reviewer','Motivator'],kw:['plan','goal','2027','year','habit'],
    ideas:[['Weekly review of 2027 goals','low'],['Break the big goal into monthly steps','low'],['Note habits that slipped','low']]},
 ];
-P.forEach((p,i)=>{p.a=i*2.4+Math.random();p.e=.86+Math.random()*.08;p.busy=new Set()});
+P.forEach((p,i)=>{p.a=i*2.4+Math.random();p.e=.86+Math.random()*.08;p.busy=new Set();p.load=new Map()});
 
 /* ---------- office scene: each team is a desk area, each agent is a staff member, the brain is the manager ---------- */
 const stage=$('stage');
@@ -405,8 +405,8 @@ P.forEach((p,i)=>{
   plant(g,ZW/2-.55,-ZD/2+.55);if(n<3)plant(g,-ZW/2+.55,ZD/2-.55,.8);
   const el=document.createElement('div');el.className='lbl';labels.append(el);p.el=el;renderLabel(p);
 });
-function renderLabel(p){p.el.textContent=p.name;const s=document.createElement('small');const n=p.agents.length,b=p.busy.size,w=p.need||0;
-  s.textContent=(w?'🔔 '+w+' need'+(w>1?'':'s')+' you · ':'')+n+(n>1?' people':' person')+(b?' · '+b+' working':'');p.el.append(s);p.el.classList.toggle('need',!!w)}
+function renderLabel(p){p.el.textContent=p.name;const s=document.createElement('small');const n=p.agents.length,b=p.busy.size,w=p.need||0,k=[...p.load.values()].reduce((x,y)=>x+y,0);
+  s.textContent=(w?'🔔 '+w+' need'+(w>1?'':'s')+' you · ':'')+n+(n>1?' people':' person')+(b?' · '+b+' working'+(k>b?' on '+k+' tasks':''):'');p.el.append(s);p.el.classList.toggle('need',!!w)}
 
 /* the brain: manager in a glass office in the middle */
 const BR=new THREE.Vector3(0,1.9,0),BW=7.2,BD=5;
@@ -523,7 +523,7 @@ async function localPost(path,obj){const r=await fetch(path,{method:'POST',heade
 const localAI=async prompt=>({text:(await localPost('/api/claude',{prompt})).text});
 /* Local edition: a Facebook request goes straight to a ready post (with the chat photo); you only approve */
 const looksLikeCode=s=>/<\s*\/?\s*(invoke|parameter|function_calls|antml|tool_use|tool_result)\b|\b(Bash|Glob|Read|Grep)\s*\(|\$\s*(ls|find|cat|cd)\s/i.test(String(s||''));
-const isFB=t=>!!(LOCAL&&LOCAL.fb)&&/facebook|\bfb\b|фэйсбүүк|\bposts?\b|пост/i.test(String(t.ask||'')+' '+t.title);
+const isFB=t=>{const x=String(t.ask||'')+' '+t.title;return!!(LOCAL&&LOCAL.fb)&&(/facebook|\bfb\b|фэйсбүүк/i.test(x)||(/\bposts?\b|пост/i.test(x)&&!/instagram|insta\b|tiktok|twitter|\bx\.com|linkedin|threads/i.test(x)))};
 const FBRULES=`Output only the post text, ready to publish. No options, no numbering, no quotes around it, no notes to the owner, no placeholders like [name] or [link]. 1-4 short sentences, at most 2 hashtags and 2 emoji. Write in the same language as the owner's request.`;
 let attImg=null;
 function setAtt(img){attImg=img;const b=$('att');b.classList.toggle('on',!!img);b.textContent=img?'📷✓':'📷';b.title=img?`Photo attached: ${img.name} (click to remove)`:'Attach a photo';b.setAttribute('aria-label',b.title)}
@@ -590,7 +590,7 @@ function aiErr(e){const c=e&&e.code;if(c==='not_granted'){AI=null;mode();say('',
   else say('','Claude call failed: '+((e&&e.message)||'unknown error'),'sys')}
 const PL=()=>P.map(p=>`${p.id}: ${p.name} (${p.desc}; agents: ${p.agents.join(', ')})`).join('\n');
 
-const tasks=[];let tid=0,doneN=0,auto=false;const maxRun=()=>AI?2:4;
+const tasks=[];let tid=0,doneN=0,auto=false;const maxRun=()=>AI?6:10,PER_AGENT=3;   /* tasks at once: whole office / one staff member */
 const log=$('log');
 function sayLive(who){const d=document.createElement('div');d.className='m';const w=document.createElement('span');w.className='who';w.textContent=who;const tx=document.createTextNode('Thinking…');d.append(w,tx);log.append(d);log.scrollTop=log.scrollHeight;unseen();return s=>{tx.data=s;log.scrollTop=log.scrollHeight}}
 function say(who,text,cls=''){const d=document.createElement('div');d.className='m '+cls;if(who){const w=document.createElement('span');w.className='who';w.textContent=who;d.append(w)}d.append(document.createTextNode(text));log.append(d);while(log.children.length>80)log.firstChild.remove();log.scrollTop=log.scrollHeight;unseen();return d}
@@ -608,10 +608,11 @@ function addTask(p,title,by,parent=null,risk=null,extra=null){
   tasks.push(t);pump();refresh(p);return t}
 function running(){return tasks.filter(t=>t.state==='running'||t.state==='review').length}
 function pump(){
-  for(const t of tasks){if(t.state!=='queued'||running()>=maxRun())continue;const p=t.p,ag=p.agents.find(a=>!p.busy.has(a));if(!ag)continue;
-    t.state='running';t.agent=ag;p.busy.add(ag);renderLabel(p);pulse(p);refresh(p);(AI?realWork(t):simWork(t))}
+  for(const t of tasks){if(t.state!=='queued'||running()>=maxRun())continue;const p=t.p,ld=a=>p.load.get(a)||0;
+    const ag=p.agents.reduce((a,b)=>ld(b)<ld(a)?b:a);if(ld(ag)>=PER_AGENT)continue;   /* least-loaded staff member takes it */
+    t.state='running';t.agent=ag;t.released=false;p.load.set(ag,ld(ag)+1);p.busy.add(ag);renderLabel(p);pulse(p);refresh(p);(AI?realWork(t):simWork(t))}
   status()}
-function release(t){t.p.busy.delete(t.agent);renderLabel(t.p);pulse(t.p,true)}
+function release(t){const p=t.p,n=(p.load.get(t.agent)||1)-1;if(t.released)return;t.released=true;p.load.set(t.agent,n);if(n<=0)p.busy.delete(t.agent);renderLabel(t.p);pulse(t.p,true)}
 function simWork(t){const p=t.p,work=2600+Math.random()*2600;
   setTimeout(()=>{t.state='review';refresh(p)},work);
   setTimeout(()=>{release(t);t.draft=simDraft(t)+'\n\n'+(standalone?'Simulated: add an API key for real output.':'Simulated: Claude isn\'t available right now.');settle(t,{risk:t.risk,ok:true,note:'',learned:'',followup:''})},work+1500)}
@@ -684,7 +685,15 @@ say('Brain','Hi! Type or speak a request, or queue several. I route each one to 
 async function routeAI(text){try{const v=await askJSON(`You route requests in a small company run by AI agents. Teams:\n${PL()}\n\nOwner's request: ${text}\n\nReturn JSON {"team":"team id","title":"the request rewritten as one short task title"}.`,{modelTier:'quick'});const p=P.find(x=>x.id===v.team);if(p)return[p,String(v.title||text).slice(0,120)]}catch(e){if(e&&e.code)aiErr(e)}return[route(text),text]}
 $('f').addEventListener('submit',async e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;const img=attImg;setAtt(null);say('You',v+(img?'  📷 '+img.name:''),'me');$('q').value='';micBase='';showSug(false);
   let p,title;if(cur)[p,title]=[cur,v];else if(AI){routing++;status();try{[p,title]=await routeAI(v)}finally{routing--}}else[p,title]=[route(v),v];
+  const n=postCount(v);
+  if(n>1){const mk=P.find(x=>x.id==='mkt')||p;say('Brain',`Splitting into ${n} posts for ${mk.name}: each one is written by a staff member at the same time${isFB({ask:v,title:v})&&autoPost()?' and goes out on its own countdown':''}.`);
+    for(let k=1;k<=n;k++)addTask(mk,`${short(title).slice(0,90)} · post ${k}/${n}`,'you',null,null,{ask:`${v}\n\nThis is post ${k} of ${n} in a batch. Angle for this one: ${ANGLES[(k-1)%ANGLES.length]}. Write only this one post and make it clearly different from the others.`,img});return}
   say('Brain',`Sending to ${p.name}: ${title}`);addTask(p,title,'you',null,null,{ask:v,img})});
+/* how many posts a request asks for: "3 posts", "three facebook posts", "гурван пост" */
+const NUMW={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,'хоёр':2,'гурав':3,'гурван':3,'дөрөв':4,'дөрвөн':4,'тав':5,'таван':5,'зургаа':6,'зургаан':6};
+const ANGLES=['announce it simply and clearly','show the product details and what makes it special','urgency: limited stock or a countdown','ask followers a question to get comments','a short story or behind-the-scenes moment','why customers love it','a clear offer and how to get it','a fun, playful one-liner','a styling or how-to-use tip','a thank-you to customers'];
+function postCount(v){const m=String(v).toLowerCase().match(new RegExp('(?:^|[^\\wа-яөү])(\\d+|'+Object.keys(NUMW).join('|')+')\\s+(?:[\\wа-яөү-]+\\s+){0,2}(?:posts?|постууд|пост)'));if(!m)return 1;
+  const n=/^\d+$/.test(m[1])?+m[1]:NUMW[m[1]]||1;return Math.max(1,Math.min(10,n))}
 const SUG=['Prepare minutes for today\'s meeting','Draft 3 Instagram posts for the sneaker drop','Check this month\'s budget','Plan my workouts for next week'];
 $('sug').replaceChildren(...SUG.map(s=>{const b=document.createElement('button');b.type='button';b.textContent=s;b.onclick=()=>{$('q').value=s;$('f').requestSubmit()};return b}));
 /* suggestions collapse after the first message, behind a toggle */
@@ -832,7 +841,7 @@ function renderProject(){const p=cur,ts=tasks.filter(t=>t.p===p);
   $('pname').textContent=p.name;$('pdesc').textContent=p.desc+' · '+p.agents.length+(p.agents.length>1?' agents':' agent');
   const cnt=s=>ts.filter(t=>s.includes(t.state)).length;
   $('pstats').replaceChildren(...[['Done',cnt(['done'])],['Running',cnt(['running','review'])],['Needs you',cnt(['waiting'])],['Queued',cnt(['queued'])]].map(([l,v])=>{const d=el('div','stat');d.append(el('b','',v),el('small','',l));return d}));
-  $('pags').replaceChildren(...p.agents.map(a=>{const d=el('div','ag');const t=ts.find(x=>x.agent===a&&(x.state==='running'||x.state==='review'));d.append(el('span','',a));const e=el('em',t?'busy':'',t?short(t.title).slice(0,26)+'…':'idle');d.append(e);return d}));
+  $('pags').replaceChildren(...p.agents.map(a=>{const d=el('div','ag');const on=ts.filter(x=>x.agent===a&&(x.state==='running'||x.state==='review')),t=on[0];d.append(el('span','',a));const e=el('em',t?'busy':'',t?(on.length>1?on.length+' tasks · ':'')+short(t.title).slice(0,24)+'…':'idle');d.append(e);return d}));
   const list=ts.slice(-10).reverse();
   if(!list.length){$('ptasks').replaceChildren(el('div','empty',`No tasks yet. Ask ${p.name} something, or turn on Autopilot.`))}
   else $('ptasks').replaceChildren(...list.map(t=>{const d=el('div','tk'+(t.draft?' has':''));const r=el('div');r.append(el('span','',t.title));const e=el('em','',SL[t.state]);e.dataset.s=t.state;r.append(e);
