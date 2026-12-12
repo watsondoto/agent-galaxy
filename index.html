@@ -426,8 +426,10 @@ function frame(){
 let AI=null,DB=null,UID=null,standalone=false;const know=[];
 /* Local edition: galaxy-server.py on this PC writes drafts with Claude Code and posts to Facebook */
 let LOCAL=null;
+function watchVersion(v0){setInterval(async()=>{try{const j=await(await fetch('/api/status',{cache:'no-store'})).json();
+  if(j.v&&v0&&j.v!==v0&&!running()&&!tasks.some(t=>t.fbTimer||t.fbPosting||t.state==='queued')&&!document.querySelector('.fbbox'))location.reload()}catch(e){}},15000)}
 async function localInit(){if(!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))return false;
-  try{const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)return false;const j=await r.json();if(j&&j.local){LOCAL=j;return true}}catch(e){}return false}
+  try{const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)return false;const j=await r.json();if(j&&j.local){LOCAL=j;watchVersion(j.v);return true}}catch(e){}return false}
 async function localPost(path,obj){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Galaxy':'1'},body:JSON.stringify(obj)});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Local server error '+r.status));return j}
 const localAI=async prompt=>({text:(await localPost('/api/claude',{prompt})).text});
@@ -476,7 +478,7 @@ function saveLocalKnow(){if(standalone)ls.set('galaxy.know',JSON.stringify(know.
   try{const u=await claude.use('user'),db=await claude.use('db');if(u&&db){UID=await u.id();DB=db;renderMy();watchInbox();watchPosts();await loadKnow()}}catch(e){}
 })();
 function mode(){
-  if(AI===localAI){$('note').textContent='Agents run on Claude on this PC and only write drafts. Facebook posts go out only when you press Approve and post now.'}else
+  if(AI===localAI){$('note').textContent=autoPost()?'Agents run on Claude on this PC. Facebook posts go out by themselves after a 10-second countdown (Cancel to stop). Turn this off with 📣 Auto-post.':'Agents run on Claude on this PC and only write drafts. Facebook posts go out when you press Approve and post now.'}else
   $('note').textContent=AI?(standalone?'Agents run on Claude with your API key (billed to your Anthropic account). They only write drafts: nothing is sent, posted or paid.':'Agents run on Claude and only write drafts: nothing is sent, posted or paid.'):(standalone?'Agent work is simulated. Add your Anthropic API key (🔑 above) to run real agents.':'Claude isn\'t reachable here, so agent work is simulated.');
   const b=$('brandsub'),lnk=standalone&&!AI&&!LOCAL;b.textContent=AI===localAI?'Local · Claude on this PC · posts on approve':LOCAL?'Local · simulated drafts · posts on approve':AI?'Agents powered by Claude · brain takes initiative':(standalone?'Simulation mode · add an API key for real agents':'Simulation mode');
   b.classList.toggle('lnk',lnk);if(lnk){b.setAttribute('role','button');b.tabIndex=0}else{b.removeAttribute('role');b.removeAttribute('tabindex')}}
@@ -552,7 +554,7 @@ async function realWork(t){const p=t.p;const live=sayLive(`${p.name} · ${t.agen
 /* Auto-post (local edition): a ready Facebook post goes out by itself after a 10 s countdown you can cancel */
 const autoPost=()=>!!(LOCAL&&LOCAL.fb)&&ls.get('galaxy.autopost')!=='0';
 function renderAP(){const b=$('apchip'),on=autoPost();b.hidden=!(LOCAL&&LOCAL.fb);b.textContent='📣 Auto-post: '+(on?'on':'off');b.setAttribute('aria-pressed',on);b.classList.toggle('on',on)}
-$('apchip').onclick=()=>{ls.set('galaxy.autopost',autoPost()?'0':'1');renderAP();say('',autoPost()?'📣 Auto-post is on: Facebook posts go out by themselves after a 10-second countdown.':'📣 Auto-post is off: you press Approve and post now yourself.','sys');if(!autoPost())tasks.forEach(cancelAuto)};
+$('apchip').onclick=()=>{ls.set('galaxy.autopost',autoPost()?'0':'1');renderAP();mode();say('',autoPost()?'📣 Auto-post is on: Facebook posts go out by themselves after a 10-second countdown.':'📣 Auto-post is off: you press Approve and post now yourself.','sys');if(!autoPost())tasks.forEach(cancelAuto)};
 function cancelAuto(t){if(!t.fbTimer)return;clearInterval(t.fbTimer);t.fbTimer=null;t.fbCount=0;if(t.fbMsg){t.fbMsg.textContent='📣 Auto-post cancelled. Press Approve and post now when you are ready.'}if(t.fb)renderProject()}
 function armAuto(t){if(!autoPost()||!t.fb||t.fbTimer||t.fbDone)return;t.fbCount=10;
   const m=say('',`📣 Posting to Facebook automatically in 10s${t.fbImg?' with your photo':''}… `,'sys');const c=el('button','copy','Cancel');c.style.marginLeft='6px';c.onclick=()=>cancelAuto(t);m.append(c);t.fbMsg=m;
@@ -577,7 +579,9 @@ function settle(t,v){const p=t.p;Object.assign(t,v);if(isFB(t)&&!t.fbDone&&t.sta
   refresh(p);pump()}
 function finish(t,why){t.state='done';doneN++;remember('fact',t.learned||('Done: '+t.title),t.p.id);say('',`✓ ${t.p.name}: ${short(t.title)} · ${why} (+1 knowledge)`,'sys');
   if(auto&&t.depth<3){const next=t.followup||(!AI&&Math.random()<.5?pick(t.p.ideas.filter(i=>i[0]!==t.title))[0]:'');if(next)setTimeout(()=>{if(auto)addTask(t.p,next.slice(0,120),'brain',t)},900)}}
-function decide(t,yes){if(t.state!=='waiting')return;if(yes)finish(t,'approved by you');else{t.state='rejected';say('',`✕ ${t.p.name}: ${short(t.title)} · rejected`,'sys')}refresh(t.p)}
+function decide(t,yes){if(t.state!=='waiting')return;
+  if(yes&&LOCAL&&LOCAL.fb&&(t.fb||isFB(t))){cancelAuto(t);if(t.fbText==null)t.fbText=t.img?String(t.draft||'').trim():tidyPost(t.draft,t.title);if(!t.fbImg&&t.img)t.fbImg=t.img;t.fb=true;postNow(t);return}
+  if(yes)finish(t,'approved by you');else{t.state='rejected';say('',`✕ ${t.p.name}: ${short(t.title)} · rejected`,'sys')}refresh(t.p)}
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 let routing=0;
 function status(){const r=running(),q=tasks.filter(t=>t.state==='queued').length,w=tasks.filter(t=>t.state==='waiting').length;
@@ -641,7 +645,7 @@ function tidyPost(draft,title){let lines=cleanDraft(draft).split('\n');
   let out=opt.length>1?opt[0][1]:lines.join('\n');
   out=out.trim().replace(/^["“”']+|["“”']+$/g,'').replace(/(["“”'])\s+(#\S+)$/,'$1 $2').replace(/["“”]\s*(?=#)/,' ').replace(/\n{3,}/g,'\n\n').trim();
   return out}
-async function fbStart(t,p){t.fb=true;if(t.fbText!=null){renderProject();return}
+async function fbStart(t,p){t.fb=true;if(!t.fbImg&&t.img)t.fbImg=t.img;if(t.fbText!=null){renderProject();return}
   t.fbText=tidyPost(t.draft,t.title);t.fbNote=AI?'Claude is writing the final post…':'Started from the first option in the draft. Edit it as you like.';renderProject();
   if(!AI){armAuto(t);return}
   try{const r=await AI(`Write the final text of ONE Facebook post for a small business Page, based on this draft.\n\nThe owner's request: ${t.title}\n\nDraft:\n${cleanDraft(t.draft)}\n\nRules: output only the post text itself, ready to publish. No options, no numbering, no quotes around it, no posting times, no notes to the owner, no placeholders like [name]. Keep it short (1-4 sentences), natural, with at most 2 hashtags and 1 emoji. Write in the same language as the owner's request.`,{modelTier:'quick'});
