@@ -138,6 +138,7 @@ button.mygo:disabled{opacity:.4;cursor:default}
 .ag em.busy{color:var(--gold)}
 .tk{border-top:1px solid var(--line);padding:7px 0;font-size:13px}
 .tk div{display:flex;justify-content:space-between;gap:8px}
+#att.on{background:var(--sky);color:#0a1420}
 .tk div.fbbox{display:block}.tk .fbbox small{display:block;margin-bottom:6px;font-size:12px}.tk .fbbox .row{display:flex;gap:6px}
 .tk em[data-s=running]{color:var(--gold)}.tk em[data-s=review]{color:var(--sky)}.tk em[data-s=waiting]{color:var(--rose)}.tk em[data-s=done]{color:var(--ok)}
 .tk small{color:var(--dim);font-size:11px}
@@ -263,7 +264,7 @@ input[type=text]:focus{outline:2px solid var(--dusk);outline-offset:0}
       <div class="log" id="log"></div>
       <div class="sug" id="sug"></div>
       <button type="button" class="sugt" id="sugt" hidden aria-expanded="false">Show suggestions</button>
-      <form id="f"><button type="button" class="mic" id="mic" hidden aria-label="Speak" aria-pressed="false">🎙</button><input type="text" id="q" placeholder="Tell the brain…" autocomplete="off" aria-label="Message"><button class="send" aria-label="Send">↑</button></form>
+      <form id="f"><button type="button" class="mic" id="mic" hidden aria-label="Speak" aria-pressed="false">🎙</button><button type="button" class="mic" id="att" hidden aria-label="Attach a photo" title="Attach a photo">📷</button><input type="file" id="attf" accept="image/jpeg,image/png" hidden><input type="text" id="q" placeholder="Tell the brain…" autocomplete="off" aria-label="Message"><button class="send" aria-label="Send">↑</button></form>
       <div class="note" id="note">Claude isn't reachable here, so agent work is simulated.</div>
     </aside>
   </main>
@@ -428,6 +429,14 @@ async function localInit(){if(!/^(localhost|127\.0\.0\.1)$/.test(location.hostna
 async function localPost(path,obj){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Galaxy':'1'},body:JSON.stringify(obj)});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Local server error '+r.status));return j}
 const localAI=async prompt=>({text:(await localPost('/api/claude',{prompt})).text});
+/* Local edition: a Facebook request goes straight to a ready post (with the chat photo); you only approve */
+const isFB=t=>!!(LOCAL&&LOCAL.fb)&&/facebook|\bfb\b|фэйсбүүк|\bposts?\b|пост/i.test(String(t.ask||'')+' '+t.title);
+const FBRULES=`Output only the post text, ready to publish. No options, no numbering, no quotes around it, no notes to the owner, no placeholders like [name] or [link]. 1-4 short sentences, at most 2 hashtags and 2 emoji. Write in the same language as the owner's request.`;
+let attImg=null;
+function setAtt(img){attImg=img;const b=$('att');b.classList.toggle('on',!!img);b.textContent=img?'📷✓':'📷';b.title=img?`Photo attached: ${img.name} (click to remove)`:'Attach a photo';b.setAttribute('aria-label',b.title)}
+$('att').onclick=()=>{if(attImg){setAtt(null);return}$('attf').value='';$('attf').click()};
+$('attf').onchange=()=>{const f=$('attf').files[0];if(!f)return;if(!/^image\/(jpeg|png)$/.test(f.type)||f.size>4194304){say('','That photo must be JPG or PNG, under 4 MB.','sys');return}
+  const rd=new FileReader();rd.onload=()=>setAtt({name:f.name,type:f.type,b64:String(rd.result).split(',')[1]});rd.readAsDataURL(f)};
 /* Claude on this PC looks at the chosen photo and writes the post from what it actually shows */
 async function writeFromPhoto(t){if(!t.fbImg||AI!==localAI)return;t.fbBusy=true;t.fbNote='Claude is looking at your photo and writing the post…';renderProject();
   try{const r=await localPost('/api/claude',{image:t.fbImg.b64,imageType:t.fbImg.type,prompt:`Look at this photo and write the final text of ONE Facebook post for a small business Page.\n\nThe owner's request: ${t.title}\n\nCurrent text (keep any real details from it, like day, time or price):\n${t.fbText||''}\n\nRules: describe only what the photo really shows (name the product if you can recognise it). Output only the post text, ready to publish. No options, no numbering, no quotes around it, no notes to the owner, no placeholders like [name] or [link]. 1-4 short sentences, at most 2 hashtags and 2 emoji. Write in the same language as the owner's request.`});
@@ -456,7 +465,7 @@ async function useKey(k){try{AI=await keyAI(k)}catch(e){AI=null;say('','Could no
 function loadLocalKnow(){try{const a=JSON.parse(ls.get('galaxy.know')||'[]');if(Array.isArray(a))a.forEach(v=>know.push({id:String(v.id),kind:v.kind==='rule'?'rule':'fact',text:String(v.text||''),planet:String(v.planet||''),at:+v.at||0}))}catch(e){}status();renderKnow()}
 function saveLocalKnow(){if(standalone)ls.set('galaxy.know',JSON.stringify(know.slice(0,200)))}
 (async()=>{await null;standalone=!window.claude||!claude.use;mode();if(standalone){$('keychip').hidden=false;loadLocalKnow();
-  if(await localInit()){if(LOCAL.claude)AI=localAI;mode();say('',LOCAL.claude?'🖥 Local edition: drafts are written by Claude on this PC, and approved posts go straight to your Facebook Page.':'🖥 Local edition: Claude on this PC is not signed in, so drafts are simulated. Approved posts still go straight to your Facebook Page.','sys')}
+  if(await localInit()){if(LOCAL.claude)AI=localAI;$('att').hidden=false;mode();say('',LOCAL.claude?'🖥 Local edition: drafts are written by Claude on this PC, and approved posts go straight to your Facebook Page.':'🖥 Local edition: Claude on this PC is not signed in, so drafts are simulated. Approved posts still go straight to your Facebook Page.','sys')}
   const k=ls.get('galaxy.apiKey');if(k&&!(LOCAL&&LOCAL.claude))await useKey(k);else renderKey();return}
   try{AI=await claude.use('sample')}catch(e){AI=null}
   mode();
@@ -500,8 +509,8 @@ $('tg').onclick=()=>setTab('g');$('ta').onclick=()=>setTab('a');
 function openTask(t){if($('tabs').offsetParent)setTab('g');$('pop').classList.remove('on');t.open=true;openProject(t.p)}
 const short=s=>s.length>60?s.slice(0,57)+'…':s;
 const RISKY=['send','pay','publish','post the','refund','raise','transfer','buy'];
-function addTask(p,title,by,parent=null,risk=null){
-  const t={id:++tid,p,title,by,state:'queued',agent:null,parent,risk:risk||(RISKY.some(k=>title.toLowerCase().includes(k))?'high':'low')};
+function addTask(p,title,by,parent=null,risk=null,extra=null){
+  const t={id:++tid,p,title,by,state:'queued',agent:null,parent,risk:risk||(RISKY.some(k=>title.toLowerCase().includes(k))?'high':'low'),...(extra||{})};
   const sib=tasks.filter(x=>x.p===p).length;t.depth=parent?parent.depth+1:1;t.ang=(parent?parent.ang:0)+(parent?(Math.random()-.5)*.9:sib*2.39996);
   tasks.push(t);pump();refresh(p);return t}
 function running(){return tasks.filter(t=>t.state==='running'||t.state==='review').length}
@@ -526,13 +535,21 @@ const SIM={
 function simDraft(t){return(SIM[t.p.id]||(x=>x))(t.title)}
 async function realWork(t){const p=t.p;const live=sayLive(`${p.name} · ${t.agent}`);
   try{
-    const r=await AI(`You are "${t.agent}", an AI agent on the ${p.name} team (${p.desc}) of a small company run by AI agents for one human owner.\n\nThe owner's rules and saved knowledge:\n${ctx(p)}\n\nTask: ${t.title}\n\nDo the task now as a ready-to-use draft the owner can review. You cannot browse, send, post or pay, so write the actual content (messages, plans, lists, copy, figures to check) instead of describing it. If facts are missing, state brief assumptions. Plain text, under 170 words, no preamble.`,{onText:({text})=>live(text),cache:false});
-    t.draft=r.text;live(r.text);t.state='review';refresh(p);
+    const fb=isFB(t);
+    const r=(fb||t.img)&&AI===localAI?{text:(await localPost('/api/claude',{image:t.img&&t.img.b64,imageType:t.img&&t.img.type,prompt:fb
+        ?`You are "${t.agent}" on the ${p.name} team of a small business.\n\nThe owner's rules and saved knowledge:\n${ctx(p)}\n\nThe owner asked: ${t.ask||t.title}\n\nWrite the final text of ONE Facebook post for the business Page.${t.img?' A photo is attached: describe only what it really shows and name the product if you can recognise it.':''} ${FBRULES}`
+        :`You are "${t.agent}", an AI agent on the ${p.name} team (${p.desc}) of a small business.\n\nThe owner's rules and saved knowledge:\n${ctx(p)}\n\nTask: ${t.ask||t.title}\n\nA photo is attached. Do the task now as a ready-to-use draft. Plain text, under 170 words, no preamble.`})).text}
+      :await AI(`You are "${t.agent}", an AI agent on the ${p.name} team (${p.desc}) of a small company run by AI agents for one human owner.\n\nThe owner's rules and saved knowledge:\n${ctx(p)}\n\nTask: ${t.title}\n\nDo the task now as a ready-to-use draft the owner can review. You cannot browse, send, post or pay, so write the actual content (messages, plans, lists, copy, figures to check) instead of describing it. If facts are missing, state brief assumptions. Plain text, under 170 words, no preamble.`,{onText:({text})=>live(text),cache:false});
+    t.draft=r.text;live(r.text);t.state='review';refresh(p);if(fb)return fbReady(t);
     const v=await askJSON(`You are the brain of an AI-agent company, reviewing a teammate's draft before anything happens.\n\nOwner's rules and knowledge:\n${ctx(null)}\n\nTeam: ${p.name}\nTask: ${t.title}\nDraft:\n${t.draft}\n\nReturn JSON {"risk":"low" or "high","ok":true or false,"note":"one short sentence for the owner","learned":"one short reusable fact or owner preference worth remembering, or empty","followup":"one short next task for the same team, or empty"}. risk is "high" if acting on the draft would spend money, send or publish anything to other people, or be hard to undo. ok is false if the draft is wrong, unsafe or breaks a rule.`,{modelTier:'quick'});
     release(t);
     settle(t,{risk:v.risk==='high'||t.risk==='high'?'high':'low',ok:v.ok!==false,note:String(v.note||''),learned:String(v.learned||''),followup:String(v.followup||'')});
   }catch(e){release(t);t.state='failed';t.note=(e&&e.message)||'error';aiErr(e);refresh(p);pump()}}
-function settle(t,v){const p=t.p;Object.assign(t,v);
+function fbReady(t){const p=t.p;release(t);t.risk='high';t.ok=true;t.note='';t.fb=true;t.fbText=t.img?String(t.draft).trim():tidyPost(t.draft,t.title);t.fbImg=t.img||null;
+  t.fbNote=t.img?'Ready to post with your photo. Edit if you like, then approve.':'Ready to post. Add a photo if you like, then approve.';t.state='waiting';
+  const d=say('',`📣 ${p.name}: Facebook post ready${t.img?' with your photo':''} · press Approve and post now`,'sys lnk');d.setAttribute('role','button');d.tabIndex=0;d.onclick=()=>openTask(t);d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTask(t)}};
+  if(!cur||cur===p)openTask(t);refresh(p);pump()}
+function settle(t,v){const p=t.p;Object.assign(t,v);if(isFB(t)&&!t.fbDone&&t.state!=='done'){t.draft=t.draft||'';return fbReady(t)}
   if(auto&&v.risk==='low'&&v.ok)finish(t,'brain reviewed and approved it');
   else{t.state='waiting';const d=say('',`🔔 ${p.name}: ${short(t.title)} · ${!v.ok?'brain has doubts: '+(v.note||'check it'):v.risk==='high'?'risky, needs you':'ready for your review'} · click to open`,'sys lnk');
     d.setAttribute('role','button');d.tabIndex=0;d.title='Open this draft';d.onclick=()=>openTask(t);d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTask(t)}}}
@@ -552,9 +569,9 @@ function refresh(p){status();renderAps();const ae=document.activeElement;if(cur&
 function route(text){const t=text.toLowerCase();let best=null,sc=0;P.forEach(p=>{const s=p.kw.filter(k=>t.includes(k)).length;if(s>sc){sc=s;best=p}});return best||P.reduce((a,b)=>a.busy.size<=b.busy.size?a:b)}
 say('Brain','Hi! Type or speak a request, or queue several. I route each one to a planet, an agent writes a draft, and I review it. Nothing risky goes ahead until you approve it under 🔔. Turn on Autopilot and I\'ll come up with my own tasks too. Add rules under knowledge and every agent follows them.');
 async function routeAI(text){try{const v=await askJSON(`You route requests in a small company run by AI agents. Teams:\n${PL()}\n\nOwner's request: ${text}\n\nReturn JSON {"team":"team id","title":"the request rewritten as one short task title"}.`,{modelTier:'quick'});const p=P.find(x=>x.id===v.team);if(p)return[p,String(v.title||text).slice(0,120)]}catch(e){if(e&&e.code)aiErr(e)}return[route(text),text]}
-$('f').addEventListener('submit',async e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;say('You',v,'me');$('q').value='';micBase='';showSug(false);
+$('f').addEventListener('submit',async e=>{e.preventDefault();const v=$('q').value.trim();if(!v)return;const img=attImg;setAtt(null);say('You',v+(img?'  📷 '+img.name:''),'me');$('q').value='';micBase='';showSug(false);
   let p,title;if(cur)[p,title]=[cur,v];else if(AI){routing++;status();try{[p,title]=await routeAI(v)}finally{routing--}}else[p,title]=[route(v),v];
-  say('Brain',`Sending to ${p.name}: ${title}`);addTask(p,title,'you')});
+  say('Brain',`Sending to ${p.name}: ${title}`);addTask(p,title,'you',null,null,{ask:v,img})});
 const SUG=['Prepare minutes for today\'s meeting','Draft 3 Instagram posts for the sneaker drop','Check this month\'s budget','Plan my workouts for next week'];
 $('sug').replaceChildren(...SUG.map(s=>{const b=document.createElement('button');b.type='button';b.textContent=s;b.onclick=()=>{$('q').value=s;$('f').requestSubmit()};return b}));
 /* suggestions collapse after the first message, behind a toggle */
@@ -569,7 +586,7 @@ function renderAps(){const w=tasks.filter(t=>t.state==='waiting');$('bn').textCo
     if(t.risk==='high')d.append(el('div','risk','Risky: affects money, other people or is hard to undo'));
     if(t.note)d.append(el('div','rnote','Brain: '+t.note));
     if(t.draft)d.append(el('div','draft sm',t.draft.length>320?t.draft.slice(0,318)+'…':t.draft));
-    d.append(btns(t));return d}))}
+    if(t.fb&&LOCAL&&LOCAL.fb){const o=el('button','yes','Open to post');o.onclick=()=>openTask(t);d.append(o)}else d.append(btns(t));return d}))}
 function btns(t){const r=document.createElement('div');r.className='row';const y=document.createElement('button');y.className='yes';y.textContent='Approve';y.onclick=()=>decide(t,true);const n=document.createElement('button');n.textContent='Reject';n.onclick=()=>decide(t,false);r.append(y,n);return r}
 $('bell').onclick=e=>{e.stopPropagation();$('kpop').classList.remove('on');$('pop').classList.toggle('on')};
 $('kb').onclick=e=>{e.stopPropagation();$('pop').classList.remove('on');$('kpop').classList.toggle('on')};
@@ -734,7 +751,7 @@ function renderProject(){const p=cur,ts=tasks.filter(t=>t.p===p);
             try{const r=await localPost('/api/fb-post',{message:v,image:t.fbImg&&t.fbImg.b64,imageType:t.fbImg&&t.fbImg.type});
               const m=say('',`📣 Posted to Facebook: "${short(v.replace(/\s+/g,' '))}"${t.fbImg?' with photo':''} `,'sys');
               if(/^https:\/\/www\.facebook\.com\//.test(r.url)){const a=el('a','','Open ↗');a.href=r.url;a.target='_blank';a.rel='noopener';a.style.color='var(--sky)';m.append(a)}
-              t.fb=false;t.fbText=null;t.fbImg=null;t.posted=r.url;renderProject()}
+              t.fb=false;t.fbText=null;t.fbImg=null;t.posted=r.url;t.fbDone=true;if(t.state==='waiting')finish(t,'posted to Facebook');renderProject()}
             catch(e){say('','Could not post: '+((e&&e.message)||'error'),'sys');y.disabled=false;n.disabled=false;y.textContent='Try again'}};
           r.append(y,n)}
         else if(direct()){
@@ -750,7 +767,7 @@ function renderProject(){const p=cur,ts=tasks.filter(t=>t.p===p);
           r.append(y,n)}
         else{box.append(el('small','ks','Set up 🖥 My Claude first (top bar): Facebook posts are approved through your private inbox, and your Claude desktop publishes them.'));ta.oninput=()=>{t.fbText=ta.value};r.append(n)}
         box.append(r);d.append(box)}}
-    if(t.state==='waiting')d.append(btns(t));
+    if(t.state==='waiting'&&!(t.fb&&LOCAL&&LOCAL.fb))d.append(btns(t));
     if(t.state==='failed'){const b=el('button','copy','Retry');b.onclick=()=>{t.state='queued';pump();refresh(t.p)};d.append(b)}
     return d}));
   const w=ts.find(t=>t.state==='waiting');$('sugbar').classList.toggle('on',!!w);
