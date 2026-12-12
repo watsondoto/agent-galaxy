@@ -502,9 +502,9 @@ function frame(){
       if(q.fade<=0){sys.remove(q.line,q.head);q.line.geometry.dispose();q.head.material.dispose();pulses.splice(i,1)}}
     ctl.update();composer.render();
     const w=stage.clientWidth,h=stage.clientHeight;
-    P.forEach(p=>{place(p.el,c0.set(p.anchor.x,3.6,p.anchor.z-ZD*.28),w,h);
+    P.forEach(p=>{place(p.el,c0.set(p.anchor.x,2.1,p.anchor.z),w,h);
       if(p===hov){tmp.copy(p.anchor).project(cam);$('tip').style.left=(tmp.x*.5+.5)*w+'px';$('tip').style.top=(-tmp.y*.5+.5)*h+'px'}});
-    place(blbl,c0.set(0,3.4,-BD*.3),w,h);
+    place(blbl,c0.set(0,2.9,0),w,h);
   }else{try{drawNet(T)}catch(e){console.error(e)}}
   requestAnimationFrame(frame);
 }
