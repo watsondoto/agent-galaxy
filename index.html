@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent galaxy</title>
+<title>Agent Office</title>
 <meta name="claude:search" content="An interactive 3D office for a team of AI agents: the brain is the manager in a glass office and every team sits at its own desks. Type a request and the brain routes it to a team; open a team to see its project view with a green holographic task network, stats and agent list. Agents write real drafts with Claude, the brain reviews them, and an autopilot switch lets it create and approve its own low-risk tasks while risky ones wait for you. Speak requests aloud and keep rules in a knowledge panel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -769,12 +769,12 @@ $('mydtask').addEventListener('input',()=>{$('mydgo').disabled=!$('mydtask').val
 $('mydgo').onclick=async()=>{const v=$('mydtask').value.trim();if(!v)return;$('mydgo').disabled=true;if(await sendDirect(v.split('\n')[0].slice(0,120),v))$('mydtask').value='';$('mydgo').disabled=!$('mydtask').value.trim()};
 function fbIssueURL(text,src){const r=myRepo();if(!r)return null;const u=new URL(`https://github.com/${r}/issues/new`);
   u.searchParams.set('labels','fb-post');u.searchParams.set('title',('Facebook post: '+text.replace(/\s+/g,' ')).slice(0,120));
-  u.searchParams.set('body',text.slice(0,3500)+'\n\n---\nfb-post: approved in Agent galaxy for the Page "Agent test"'+(src?' · from '+src:''));return u.href}
+  u.searchParams.set('body',text.slice(0,3500)+'\n\n---\nfb-post: approved in Agent Office for the Page "Agent test"'+(src?' · from '+src:''));return u.href}
 function renderMy(){const dir=direct();$('mydirect').hidden=!dir;$('mygh').hidden=dir;if(dir){$('mychip').textContent='🖥 My Claude ✓';return}
   const r=myRepo();$('mysetup').hidden=!!r;$('mysend').hidden=!r;$('mychip').textContent=r?'🖥 My Claude ✓':'🖥 My Claude';
   if(r){$('myname').textContent=r;$('myopen').href=`https://github.com/${r}/issues?q=is%3Aissue+label%3Aclaude-task`}updMy()}
 function updMy(){const v=$('mytask').value.trim(),a=$('mygo');if(!v||!myRepo()){a.removeAttribute('href');a.setAttribute('aria-disabled','true');return}
-  const title=v.split('\n')[0].slice(0,120);a.href=issueURL(title,v+'\n\n---\nSent from Agent galaxy. For my Claude desktop: drafts only.');a.setAttribute('aria-disabled','false')}
+  const title=v.split('\n')[0].slice(0,120);a.href=issueURL(title,v+'\n\n---\nSent from Agent Office. For my Claude desktop: drafts only.');a.setAttribute('aria-disabled','false')}
 $('mytask').addEventListener('input',updMy);
 $('mygo').addEventListener('click',()=>{if($('mygo').getAttribute('aria-disabled')==='true')return;const t=$('mytask').value.trim().split('\n')[0];
   say('',`🖥 Sent to your Claude: ${short(t)} · press Create on GitHub, then the answer appears as a comment there`,'sys');setTimeout(()=>{$('mytask').value='';updMy()},300)});
@@ -842,7 +842,7 @@ function renderProject(){const p=cur,ts=tasks.filter(t=>t.p===p);
       /* hand the task to the visitor's own Claude desktop for a fuller job */
       const askBody=`Task: ${t.title}\nTeam: ${p.name} (${p.desc})\n\nDraft so far:\n${t.draft}\n\nPlease improve and finish this.`;
       if(direct()){const b=el('button','copy','Ask my Claude desktop');b.style.marginLeft='6px';b.onclick=async()=>{b.disabled=true;b.textContent=await sendDirect(`${p.name}: ${t.title}`,askBody,p.id)?'Sent ✓':'Failed'};d.append(b)}
-      const u=direct()?null:issueURL(`${p.name}: ${t.title}`,askBody+`\n\n---\nSent from Agent galaxy. For my Claude desktop: drafts only.`);
+      const u=direct()?null:issueURL(`${p.name}: ${t.title}`,askBody+`\n\n---\nSent from Agent Office. For my Claude desktop: drafts only.`);
       if(u){const a=el('a','copy','Ask my Claude ↗');a.href=u;a.target='_blank';a.rel='noopener';a.style.cssText='display:inline-flex;align-items:center;margin-left:6px;text-decoration:none;color:var(--ink)';d.append(a)}}
     /* 📣 Post to Facebook: edit the exact text, approve it, and it waits in your private queue */
     if(t.open&&t.draft){
