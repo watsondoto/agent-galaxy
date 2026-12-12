@@ -85,6 +85,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
 .tk.has{cursor:pointer}.tk.has:hover span{color:#fff;text-decoration:underline;text-decoration-color:var(--line)}
 .ks{display:block;color:var(--dim);font-size:12px;margin:-4px 0 8px}
 .kform{padding:0 0 8px;border:0}
+#mypop a{color:var(--sky)}
+#mytask{width:100%;margin:8px 0;background:#0e0812;border:1px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;font-size:14px;padding:8px 10px;resize:vertical}
+#mytask:focus{outline:none;border-color:var(--dusk)}
+.mygo{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:var(--gold);color:#1a0f1f!important;font-weight:600;text-decoration:none;margin-bottom:6px}
+.mygo[aria-disabled=true]{opacity:.4;pointer-events:none}
+.lnkbtn{background:none;border:0;padding:0;color:var(--sky);cursor:pointer;font-size:inherit;text-decoration:underline}
+#myerr{color:var(--rose)}
 .kform .send{width:40px;height:44px}
 .ki{display:flex;gap:8px;align-items:flex-start;border-top:1px solid var(--line);padding:8px 0;font-size:13px}
 .ki>span:nth-child(2){flex:1}
@@ -177,8 +184,9 @@ input[type=text]:focus{outline:2px solid var(--dusk);outline-offset:0}
     <span class="chip st" title="Tasks being drafted or reviewed right now">⚙ <span id="rn">0</span> running</span>
     <span class="chip st" title="Tasks approved this session">✓ <span id="dn">0</span> done</span>
     <button class="chip" id="auto" aria-pressed="false" title="Autopilot: the brain creates its own tasks and approves the safe ones. Risky ones still wait for you."><span class="sw"></span>Autopilot</button>
+    <button class="chip" id="mychip" title="Send tasks to the Claude desktop app on your own computer">🖥 My Claude</button>
     <button class="chip" id="keychip" hidden title="Use your own Anthropic API key">🔑 <span id="keylbl">API key</span></button>
-    <button class="chip" id="cyc" title="Every 2 hours the brain reviews all planets and suggests tasks. Click to run it now.">⟳ Next check-in <span id="cd">2:00:00</span></button>
+    <button class="chip" id="cyc" title="Every 2 hours the brain reviews all planets and suggests tasks. Click to run it now." aria-label="Next brain check-in, click to run it now">⟳ <span id="cd">2:00:00</span></button>
     </div>
   </header>
   <nav class="tabs" id="tabs" role="tablist"><button role="tab" id="tg" aria-selected="true">Galaxy</button><button role="tab" id="ta" aria-selected="false">Assistant <span class="dot" id="adot" hidden></span></button></nav>
@@ -209,6 +217,19 @@ input[type=text]:focus{outline:2px solid var(--dusk);outline-offset:0}
         <form id="keyf" class="kform"><input type="password" id="keyin" placeholder="sk-ant-…" aria-label="Anthropic API key" autocomplete="off"><button class="send" aria-label="Save key">✓</button></form>
         <p class="ks">The key is stored only in this browser and sent only to Anthropic. Usage is billed to your Anthropic account. Create a key at console.anthropic.com.</p>
         <div class="row"><button id="keydel" hidden>Remove key</button></div></div>
+      <div class="pop" id="mypop"><h4>🖥 Send tasks to your own Claude</h4>
+        <p class="ks">Tasks go to a private GitHub repo that only you can see. A scheduled task in <b>your</b> Claude desktop app picks them up, writes the answer as a comment and closes the issue. It uses your Claude plan; no API key, and nobody else sees your tasks.</p>
+        <div id="mysetup">
+          <form id="myf" class="kform"><input type="text" id="myrepo" placeholder="your-github-name/agent-inbox" aria-label="Your private inbox repo (owner/name)" autocomplete="off" spellcheck="false"><button class="send" aria-label="Save inbox">✓</button></form>
+          <small class="ks" id="myerr"></small>
+          <p class="ks">First time? Follow the <a id="myguide" target="_blank" rel="noopener" href="https://github.com/watsondoto/agent-galaxy/blob/main/SETUP-MY-CLAUDE.md">2-minute setup guide</a>.</p>
+        </div>
+        <div id="mysend" hidden>
+          <small class="ks">Inbox: <b id="myname"></b> · <button type="button" class="lnkbtn" id="mychange">change</button> · <a id="myopen" target="_blank" rel="noopener">open inbox</a></small>
+          <textarea id="mytask" rows="3" placeholder="What should your Claude do? e.g. Research 3 suppliers for sneaker boxes and compare prices" aria-label="Task for your Claude"></textarea>
+          <a class="mygo" id="mygo" target="_blank" rel="noopener" aria-disabled="true">Send to my Claude ↗</a>
+          <small class="ks">Opens GitHub with the task filled in: press <b>Create</b> there. Your Claude checks the inbox every 30 minutes while your computer and the Claude app are on. Don't put passwords or card numbers in tasks.</small>
+        </div></div>
     </div>
     <aside>
       <div class="ah"><div><b>AI assistant</b><br><small id="st" aria-live="polite">Idle</small></div><small class="kbd">press / to type</small></div>
@@ -496,7 +517,7 @@ $('sug').replaceChildren(...SUG.map(s=>{const b=document.createElement('button')
 /* suggestions collapse after the first message, behind a toggle */
 function showSug(on){$('sug').hidden=!on;$('sugt').hidden=false;$('sugt').textContent=on?'Hide suggestions':'Show suggestions';$('sugt').setAttribute('aria-expanded',on)}
 $('sugt').onclick=()=>showSug($('sug').hidden);
-addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement!==$('q')){e.preventDefault();$('q').focus()}if(e.key==='Escape'){$('pop').classList.remove('on');closeProject()}});
+addEventListener('keydown',e=>{if(e.key==='/'&&document.activeElement!==$('q')){e.preventDefault();$('q').focus()}if(e.key==='Escape'){for(const p of ['pop','kpop','keypop','mypop'])$(p).classList.remove('on');closeProject()}});
 
 /* approvals */
 function renderAps(){const w=tasks.filter(t=>t.state==='waiting');$('bn').textContent=w.length;$('bn').dataset.z=w.length?0:1;$('bell').setAttribute('aria-label',`Approvals waiting: ${w.length}`);
@@ -512,7 +533,24 @@ $('kb').onclick=e=>{e.stopPropagation();$('pop').classList.remove('on');$('kpop'
 $('keychip').onclick=e=>{e.stopPropagation();$('pop').classList.remove('on');$('kpop').classList.remove('on');$('keypop').classList.toggle('on')};
 $('keyf').addEventListener('submit',async e=>{e.preventDefault();const v=$('keyin').value.trim();if(!v)return;ls.set('galaxy.apiKey',v);$('keyin').value='';await useKey(v);if(AI)say('','API key saved in this browser. Agents now run on Claude.','sys')});
 $('keydel').onclick=()=>{ls.set('galaxy.apiKey',null);AI=null;if(auto)toggleAuto(false);mode();renderKey();say('','API key removed from this browser. Agents are simulated again.','sys')};
-document.addEventListener('click',e=>{for(const [p,b] of [['pop','bell'],['kpop','kb'],['keypop','keychip']])if(!$(p).contains(e.target)&&!$(b).contains(e.target))$(p).classList.remove('on')});
+/* My Claude: tasks go to the visitor's own private GitHub inbox; their own Claude desktop app works them off on a schedule */
+const REPO_RX=/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+const myRepo=()=>{const r=ls.get('galaxy.inbox');return r&&REPO_RX.test(r)?r:null};
+function issueURL(title,body){const r=myRepo();if(!r)return null;const u=new URL(`https://github.com/${r}/issues/new`);
+  u.searchParams.set('labels','claude-task');u.searchParams.set('title',title.slice(0,200));u.searchParams.set('body',body.slice(0,4000));return u.href}
+function renderMy(){const r=myRepo();$('mysetup').hidden=!!r;$('mysend').hidden=!r;$('mychip').textContent=r?'🖥 My Claude ✓':'🖥 My Claude';
+  if(r){$('myname').textContent=r;$('myopen').href=`https://github.com/${r}/issues?q=is%3Aissue+label%3Aclaude-task`}updMy()}
+function updMy(){const v=$('mytask').value.trim(),a=$('mygo');if(!v||!myRepo()){a.removeAttribute('href');a.setAttribute('aria-disabled','true');return}
+  const title=v.split('\n')[0].slice(0,120);a.href=issueURL(title,v+'\n\n---\nSent from Agent galaxy. For my Claude desktop: drafts only.');a.setAttribute('aria-disabled','false')}
+$('mytask').addEventListener('input',updMy);
+$('mygo').addEventListener('click',()=>{if($('mygo').getAttribute('aria-disabled')==='true')return;const t=$('mytask').value.trim().split('\n')[0];
+  say('',`🖥 Sent to your Claude: ${short(t)} · press Create on GitHub, then the answer appears as a comment there`,'sys');setTimeout(()=>{$('mytask').value='';updMy()},300)});
+$('myf').addEventListener('submit',e=>{e.preventDefault();const v=$('myrepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/+$/,'');
+  if(!REPO_RX.test(v)){$('myerr').textContent='Use the form owner/repo, e.g. your-name/agent-inbox';return}$('myerr').textContent='';ls.set('galaxy.inbox',v);renderMy();$('mytask').focus()});
+$('mychange').onclick=()=>{$('myrepo').value=myRepo()||'';ls.set('galaxy.inbox',null);renderMy();$('myrepo').focus()};
+$('mychip').onclick=e=>{e.stopPropagation();for(const p of ['pop','kpop','keypop'])$(p).classList.remove('on');$('mypop').classList.toggle('on');if($('mypop').classList.contains('on'))(myRepo()?$('mytask'):$('myrepo')).focus()};
+renderMy();
+document.addEventListener('click',e=>{for(const [p,b] of [['pop','bell'],['kpop','kb'],['keypop','keychip'],['mypop','mychip']])if(!$(p).contains(e.target)&&!$(b).contains(e.target))$(p).classList.remove('on')});
 
 /* knowledge and rules */
 function renderKnow(){$('kn').textContent=know.length;$('ksave').textContent=DB&&UID?'Saved to your account; only you can see it.':standalone?'Saved in this browser only.':'Not saved between visits here.';
@@ -567,7 +605,10 @@ function renderProject(){const p=cur,ts=tasks.filter(t=>t.p===p);
   else $('ptasks').replaceChildren(...list.map(t=>{const d=el('div','tk'+(t.draft?' has':''));const r=el('div');r.append(el('span','',t.title));const e=el('em','',SL[t.state]);e.dataset.s=t.state;r.append(e);
     d.append(r,el('small','',(t.by==='brain'?'Brain':'You')+(t.agent?' → '+t.agent:'')+(t.risk==='high'?' · risky':'')+(t.draft&&!t.open?' · click to read':'')));
     if(t.draft){d.tabIndex=0;d.onclick=ev=>{if(ev.target.closest('button'))return;t.open=!t.open;renderProject()};d.onkeydown=ev=>{if(ev.key==='Enter')d.click()}}
-    if(t.open&&t.draft){if(t.note)d.append(el('div','rnote','Brain: '+t.note));d.append(el('div','draft',t.draft));const c=el('button','copy','Copy draft');c.onclick=()=>{navigator.clipboard.writeText(t.draft).then(()=>{c.textContent='Copied'},()=>{c.textContent='Copy blocked'})};d.append(c)}
+    if(t.open&&t.draft){if(t.note)d.append(el('div','rnote','Brain: '+t.note));d.append(el('div','draft',t.draft));const c=el('button','copy','Copy draft');c.onclick=()=>{navigator.clipboard.writeText(t.draft).then(()=>{c.textContent='Copied'},()=>{c.textContent='Copy blocked'})};d.append(c);
+      /* hand the task to the visitor's own Claude desktop for a fuller job */
+      const u=issueURL(`${p.name}: ${t.title}`,`Task: ${t.title}\nTeam: ${p.name} (${p.desc})\n\nDraft so far:\n${t.draft}\n\nPlease improve and finish this.\n\n---\nSent from Agent galaxy. For my Claude desktop: drafts only.`);
+      if(u){const a=el('a','copy','Ask my Claude ↗');a.href=u;a.target='_blank';a.rel='noopener';a.style.cssText='display:inline-flex;align-items:center;margin-left:6px;text-decoration:none;color:var(--ink)';d.append(a)}}
     if(t.state==='waiting')d.append(btns(t));
     if(t.state==='failed'){const b=el('button','copy','Retry');b.onclick=()=>{t.state='queued';pump();refresh(t.p)};d.append(b)}
     return d}));
