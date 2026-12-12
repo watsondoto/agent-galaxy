@@ -578,6 +578,22 @@ const IS={new:'waiting for your Claude',working:'working…',done:'done',failed:
 /* Facebook posts: you approve the exact text here; your desktop Claude publishes it when you tell it to */
 const FP=()=>'data/users/'+UID+'/lists/posts';let fbSeen=null;
 const cleanDraft=s=>String(s||'').replace(/\n*Simulated:[^\n]*$/,'').trim();
+/* Turn a draft into one ready-to-post text: no request line, no list of options, no planning notes */
+function tidyPost(draft,title){let lines=cleanDraft(draft).split('\n');
+  if(lines.length&&title&&lines[0].trim()===String(title).trim())lines.shift();
+  const note=/^(post times?|best times?|figures are|fill in|adjust|next review|note:|tip:)/i;
+  lines=lines.filter(l=>!note.test(l.trim()));
+  const opt=lines.map(l=>l.match(/^\s*(?:\d+[.)]|[-•*])\s+(.+)$/)).filter(Boolean);
+  let out=opt.length>1?opt[0][1]:lines.join('\n');
+  out=out.trim().replace(/^["“”']+|["“”']+$/g,'').replace(/(["“”'])\s+(#\S+)$/,'$1 $2').replace(/["“”]\s*(?=#)/,' ').replace(/\n{3,}/g,'\n\n').trim();
+  return out}
+async function fbStart(t,p){t.fb=true;if(t.fbText!=null){renderProject();return}
+  t.fbText=tidyPost(t.draft,t.title);t.fbNote=AI?'Claude is writing the final post…':'Started from the first option in the draft. Edit it as you like.';renderProject();
+  if(!AI)return;
+  try{const r=await AI(`Write the final text of ONE Facebook post for a small business Page, based on this draft.\n\nThe owner's request: ${t.title}\n\nDraft:\n${cleanDraft(t.draft)}\n\nRules: output only the post text itself, ready to publish. No options, no numbering, no quotes around it, no posting times, no notes to the owner, no placeholders like [name]. Keep it short (1-4 sentences), natural, with at most 2 hashtags and 1 emoji. Write in the same language as the owner's request.`,{modelTier:'quick'});
+    const v=String(r.text||'').trim().replace(/^["“]+|["”]+$/g,'');if(v&&t.fb&&t.fbText===tidyPost(t.draft,t.title)){t.fbText=v;t.fbNote='Claude wrote this from the draft. Edit it as you like.'}else t.fbNote='';}
+  catch(e){t.fbNote='Could not ask Claude, so this is the first option from the draft.'}
+  if(t.fb)renderProject()}
 async function queuePost(msg,src=''){const id='p'+Date.now()+Math.random().toString(36).slice(2,6);
   try{await DB.doc(FP()+'/'+id).set({message:msg.slice(0,5000),from:src.slice(0,200),status:'approved',at:Date.now()});
     say('',`📣 Approved for Facebook: "${short(msg.replace(/\s+/g,' '))}" · tell your Claude desktop "post it" to publish`,'sys');return true}
@@ -684,8 +700,8 @@ function renderProject(){const p=cur,ts=tasks.filter(t=>t.p===p);
       if(u){const a=el('a','copy','Ask my Claude ↗');a.href=u;a.target='_blank';a.rel='noopener';a.style.cssText='display:inline-flex;align-items:center;margin-left:6px;text-decoration:none;color:var(--ink)';d.append(a)}}
     /* 📣 Post to Facebook: edit the exact text, approve it, and it waits in your private queue */
     if(t.open&&t.draft){
-      if(!t.fb){const b=el('button','copy','📣 Post to Facebook');b.style.marginLeft='6px';b.onclick=()=>{t.fb=true;if(t.fbText==null)t.fbText=cleanDraft(t.draft);renderProject()};d.append(b)}
-      else{const box=el('div','fbbox');box.onclick=ev=>ev.stopPropagation();box.append(el('small','ks','This exact text goes on your Facebook Page "Agent test". Edit it first if you like.'));
+      if(!t.fb){const b=el('button','copy','📣 Post to Facebook');b.style.marginLeft='6px';b.onclick=()=>fbStart(t,p);d.append(b)}
+      else{const box=el('div','fbbox');box.onclick=ev=>ev.stopPropagation();box.append(el('small','ks','This exact text goes on your Facebook Page "Agent test". Edit it first if you like.'));if(t.fbNote)box.append(el('small','ks',t.fbNote));
         const ta=document.createElement('textarea');ta.rows=6;ta.value=t.fbText;ta.onclick=ev=>ev.stopPropagation();box.append(ta);
         const r=el('div','row'),n=el('button','','Cancel');n.onclick=ev=>{ev.stopPropagation();t.fb=false;renderProject()};
         if(direct()){
