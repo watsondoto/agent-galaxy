@@ -421,6 +421,13 @@ function frame(){
 /* ---------- tasks: queued → running → review → (auto-approved | waiting for you) → done ---------- */
 /* Claude hookup: sample = Claude calls, dictation = mic, db+user = knowledge saved per person. Falls back to simulation. */
 let AI=null,DB=null,UID=null,standalone=false;const know=[];
+/* Local edition: galaxy-server.py on this PC writes drafts with Claude Code and posts to Facebook */
+let LOCAL=null;
+async function localInit(){if(!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))return false;
+  try{const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)return false;const j=await r.json();if(j&&j.local){LOCAL=j;return true}}catch(e){}return false}
+async function localPost(path,obj){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-Galaxy':'1'},body:JSON.stringify(obj)});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Local server error '+r.status));return j}
+const localAI=async prompt=>({text:(await localPost('/api/claude',{prompt})).text});
 /* Outside claude.ai (e.g. GitHub Pages): optional own Anthropic API key, kept only in this browser */
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 async function keyAI(key){
@@ -442,15 +449,18 @@ async function keyAI(key){
 async function useKey(k){try{AI=await keyAI(k)}catch(e){AI=null;say('','Could not load the Claude SDK: '+((e&&e.message)||'network error'),'sys')}mode();renderKey()}
 function loadLocalKnow(){try{const a=JSON.parse(ls.get('galaxy.know')||'[]');if(Array.isArray(a))a.forEach(v=>know.push({id:String(v.id),kind:v.kind==='rule'?'rule':'fact',text:String(v.text||''),planet:String(v.planet||''),at:+v.at||0}))}catch(e){}status();renderKnow()}
 function saveLocalKnow(){if(standalone)ls.set('galaxy.know',JSON.stringify(know.slice(0,200)))}
-(async()=>{await null;standalone=!window.claude||!claude.use;mode();if(standalone){$('keychip').hidden=false;loadLocalKnow();const k=ls.get('galaxy.apiKey');if(k)await useKey(k);else renderKey();return}
+(async()=>{await null;standalone=!window.claude||!claude.use;mode();if(standalone){$('keychip').hidden=false;loadLocalKnow();
+  if(await localInit()){if(LOCAL.claude)AI=localAI;mode();say('',LOCAL.claude?'🖥 Local edition: drafts are written by Claude on this PC, and approved posts go straight to your Facebook Page.':'🖥 Local edition: Claude on this PC is not signed in, so drafts are simulated. Approved posts still go straight to your Facebook Page.','sys')}
+  const k=ls.get('galaxy.apiKey');if(k&&!(LOCAL&&LOCAL.claude))await useKey(k);else renderKey();return}
   try{AI=await claude.use('sample')}catch(e){AI=null}
   mode();
   try{const d=await claude.use('dictation');if(d)setupMic(d)}catch(e){}
   try{const u=await claude.use('user'),db=await claude.use('db');if(u&&db){UID=await u.id();DB=db;renderMy();watchInbox();watchPosts();await loadKnow()}}catch(e){}
 })();
 function mode(){
+  if(AI===localAI){$('note').textContent='Agents run on Claude on this PC and only write drafts. Facebook posts go out only when you press Approve and post now.'}else
   $('note').textContent=AI?(standalone?'Agents run on Claude with your API key (billed to your Anthropic account). They only write drafts: nothing is sent, posted or paid.':'Agents run on Claude and only write drafts: nothing is sent, posted or paid.'):(standalone?'Agent work is simulated. Add your Anthropic API key (🔑 above) to run real agents.':'Claude isn\'t reachable here, so agent work is simulated.');
-  const b=$('brandsub'),lnk=standalone&&!AI;b.textContent=AI?'Agents powered by Claude · brain takes initiative':(standalone?'Simulation mode · add an API key for real agents':'Simulation mode');
+  const b=$('brandsub'),lnk=standalone&&!AI&&!LOCAL;b.textContent=AI===localAI?'Local · Claude on this PC · posts on approve':LOCAL?'Local · simulated drafts · posts on approve':AI?'Agents powered by Claude · brain takes initiative':(standalone?'Simulation mode · add an API key for real agents':'Simulation mode');
   b.classList.toggle('lnk',lnk);if(lnk){b.setAttribute('role','button');b.tabIndex=0}else{b.removeAttribute('role');b.removeAttribute('tabindex')}}
 $('brandsub').onclick=e=>{if(!$('brandsub').classList.contains('lnk'))return;e.stopPropagation();$('pop').classList.remove('on');$('kpop').classList.remove('on');$('keypop').classList.add('on');$('keyin').focus()};
 $('brandsub').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('brandsub').click()}};
@@ -704,7 +714,24 @@ function renderProject(){const p=cur,ts=tasks.filter(t=>t.p===p);
       else{const box=el('div','fbbox');box.onclick=ev=>ev.stopPropagation();box.append(el('small','ks','This exact text goes on your Facebook Page "Agent test". Edit it first if you like.'));if(t.fbNote)box.append(el('small','ks',t.fbNote));
         const ta=document.createElement('textarea');ta.rows=6;ta.value=t.fbText;ta.onclick=ev=>ev.stopPropagation();box.append(ta);
         const r=el('div','row'),n=el('button','','Cancel');n.onclick=ev=>{ev.stopPropagation();t.fb=false;renderProject()};
-        if(direct()){
+        if(LOCAL&&LOCAL.fb){
+          /* Local edition: approve = post now, through galaxy-server.py on this PC */
+          ta.oninput=()=>{t.fbText=ta.value};
+          const ph=el('div','row');const fi=document.createElement('input');fi.type='file';fi.accept='image/jpeg,image/png';fi.style.cssText='font-size:12px;color:var(--dim);max-width:100%';
+          const pl=el('small','ks',t.fbImg?'📷 '+t.fbImg.name:'Photo (optional): JPG or PNG, under 4 MB');
+          fi.onchange=()=>{const f=fi.files[0];if(!f){t.fbImg=null;pl.textContent='Photo (optional): JPG or PNG, under 4 MB';return}
+            if(!/^image\/(jpeg|png)$/.test(f.type)||f.size>4194304){fi.value='';t.fbImg=null;pl.textContent='That photo must be JPG or PNG, under 4 MB.';return}
+            const rd=new FileReader();rd.onload=()=>{t.fbImg={name:f.name,type:f.type,b64:String(rd.result).split(',')[1]};pl.textContent='📷 '+f.name};rd.readAsDataURL(f)};
+          ph.append(fi);box.append(pl,ph);
+          const y=el('button','yes',t.fbImg?'Approve and post now (with photo)':'Approve and post now');fi.addEventListener('change',()=>setTimeout(()=>{y.textContent=t.fbImg?'Approve and post now (with photo)':'Approve and post now'},50));
+          y.onclick=async ev=>{ev.stopPropagation();const v=ta.value.trim();if(!v)return;y.disabled=true;n.disabled=true;y.textContent='Posting…';
+            try{const r=await localPost('/api/fb-post',{message:v,image:t.fbImg&&t.fbImg.b64,imageType:t.fbImg&&t.fbImg.type});
+              const m=say('',`📣 Posted to Facebook: "${short(v.replace(/\s+/g,' '))}"${t.fbImg?' with photo':''} `,'sys');
+              if(/^https:\/\/www\.facebook\.com\//.test(r.url)){const a=el('a','','Open ↗');a.href=r.url;a.target='_blank';a.rel='noopener';a.style.color='var(--sky)';m.append(a)}
+              t.fb=false;t.fbText=null;t.fbImg=null;t.posted=r.url;renderProject()}
+            catch(e){say('','Could not post: '+((e&&e.message)||'error'),'sys');y.disabled=false;n.disabled=false;y.textContent='Try again'}};
+          r.append(y,n)}
+        else if(direct()){
           /* claude.ai / desktop app: approve into your private Claude storage */
           const y=el('button','yes','Approve and queue');ta.oninput=()=>{t.fbText=ta.value};
           y.onclick=async ev=>{ev.stopPropagation();const v=ta.value.trim();if(!v)return;y.disabled=true;if(await queuePost(v,`${p.name}: ${t.title}`)){t.fb=false;t.fbText=null;renderProject()}else y.disabled=false};
