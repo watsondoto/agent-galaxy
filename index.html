@@ -106,7 +106,19 @@ button.mygo:disabled{opacity:.4;cursor:default}
 .ib a{color:var(--sky)}
 .fbbox{margin-top:8px;border:1px solid #5fd0ff55;border-radius:10px;padding:8px;background:#0e1520}
 .fbbox textarea{width:100%;background:#0e0812;border:1px solid var(--line);border-radius:8px;color:var(--ink);font:inherit;font-size:13px;padding:8px;resize:vertical}
-.fbbox .row button.yes{background:var(--sky);color:#0a1420}
+.fbbox .row{display:flex;gap:8px;margin-top:10px;align-items:center}
+.fbbox .row button{flex:none;min-height:36px;padding:0 14px;border-radius:9px;font-size:13px;font-weight:600}
+.fbbox .row button.yes{flex:1;background:var(--sky);color:#0a1420;border:0}
+.fbbox .row button.ghost{background:transparent;border:1px solid var(--line);color:var(--dim);font-weight:500}
+.fbbox .row button:disabled{opacity:.55;cursor:default}
+.tk .fbbox .photo{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin-top:8px;padding:6px;border:1px solid var(--line);border-radius:9px;background:#0e0812}
+.fbbox .photo img{width:44px;height:44px;object-fit:cover;border-radius:6px;flex:none}
+.fbbox .photo .pi{width:44px;height:44px;border-radius:6px;flex:none;display:grid;place-items:center;background:#1a1222;font-size:18px}
+.fbbox .photo .pn{flex:1;min-width:0;font-size:12px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbbox .photo .pn small{display:block;color:var(--dim);font-size:11px;margin:0}
+.fbbox .lk{background:none;border:0;padding:4px 6px;color:var(--sky);font-size:12px;cursor:pointer;flex:none;min-height:0}
+@media (hover:none),(max-width:860px){.fbbox .row button{min-height:44px}.fbbox .lk{min-height:44px;padding:0 10px}}
+.fbbox .lk:hover{text-decoration:underline}.fbbox .lk:disabled{color:var(--dim);cursor:default;text-decoration:none}
 .kform .send{width:40px;height:44px}
 .ki{display:flex;gap:8px;align-items:flex-start;border-top:1px solid var(--line);padding:8px 0;font-size:13px}
 .ki>span:nth-child(2){flex:1}
@@ -569,7 +581,7 @@ async function postNow(t){const v=String(t.fbText||'').trim();if(!v||t.fbPosting
     t.fb=false;t.fbText=null;t.fbImg=null;t.posted=r.url;t.fbDone=true;t.fbPosting=false;if(t.state==='waiting'||t.state==='review')finish(t,'posted to Facebook');refresh(t.p);return true}
   catch(e){t.fbPosting=false;say('','Could not post: '+((e&&e.message)||'error'),'sys');if(cur===t.p)renderProject();return false}}
 function fbReady(t){const p=t.p;release(t);t.risk='high';t.ok=true;t.note='';t.fb=true;t.fbText=t.img?String(t.draft).trim():tidyPost(t.draft,t.title);t.fbImg=t.img||null;
-  t.fbNote=t.img?'Ready to post with your photo. Edit if you like, then approve.':'Ready to post. Add a photo if you like, then approve.';t.state='waiting';
+  t.fbNote=t.img?'Ready to post with your photo. Edit the text if you like.':'Ready to post. Add a photo if you like.';t.state='waiting';
   const d=say('',`📣 ${p.name}: Facebook post ready${t.img?' with your photo':''} · press Approve and post now`,'sys lnk');d.setAttribute('role','button');d.tabIndex=0;d.onclick=()=>openTask(t);d.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openTask(t)}};
   if(!cur||cur===p)openTask(t);refresh(p);pump();armAuto(t)}
 function settle(t,v){const p=t.p;Object.assign(t,v);if(isFB(t)&&!t.fbDone&&t.state!=='done'){t.draft=t.draft||'';return fbReady(t)}
@@ -759,22 +771,30 @@ function renderProject(){const p=cur,ts=tasks.filter(t=>t.p===p);
     /* 📣 Post to Facebook: edit the exact text, approve it, and it waits in your private queue */
     if(t.open&&t.draft){
       if(!t.fb){const b=el('button','copy','📣 Post to Facebook');b.style.marginLeft='6px';b.onclick=()=>fbStart(t,p);d.append(b)}
-      else{const box=el('div','fbbox');box.onclick=ev=>ev.stopPropagation();box.append(el('small','ks','This exact text goes on your Facebook Page "Agent test". Edit it first if you like.'));if(t.fbNote)box.append(el('small','ks',t.fbNote));
+      else{const box=el('div','fbbox');box.onclick=ev=>ev.stopPropagation();box.append(el('small','ks',t.fbNote||'This exact text goes on your Facebook Page "Agent test". Edit it first if you like.'));
         const ta=document.createElement('textarea');ta.rows=6;ta.value=t.fbText;ta.onclick=ev=>ev.stopPropagation();box.append(ta);
         const r=el('div','row'),n=el('button','','Cancel');n.onclick=ev=>{ev.stopPropagation();cancelAuto(t);t.fb=false;renderProject()};
         if(LOCAL&&LOCAL.fb){
           /* Local edition: approve = post now, through galaxy-server.py on this PC */
           ta.oninput=()=>{t.fbText=ta.value};ta.onfocus=()=>cancelAuto(t);
           if(t.fbTimer)box.append(el('small','ks',`⏱ Posting automatically in ${t.fbCount}s. Click the text to stop and edit.`));if(t.fbPosting)box.append(el('small','ks','Posting…'));
-          const ph=el('div','row');const fi=document.createElement('input');fi.type='file';fi.accept='image/jpeg,image/png';fi.style.cssText='font-size:12px;color:var(--dim);max-width:100%';
-          const pl=el('small','ks',t.fbImg?'📷 '+t.fbImg.name:'Photo (optional): JPG or PNG, under 4 MB');
-          fi.onchange=()=>{const f=fi.files[0];if(!f){t.fbImg=null;pl.textContent='Photo (optional): JPG or PNG, under 4 MB';return}
-            if(!/^image\/(jpeg|png)$/.test(f.type)||f.size>4194304){fi.value='';t.fbImg=null;pl.textContent='That photo must be JPG or PNG, under 4 MB.';return}
-            const rd=new FileReader();rd.onload=()=>{t.fbText=ta.value;t.fbImg={name:f.name,type:f.type,b64:String(rd.result).split(',')[1]};pl.textContent='📷 '+f.name;if(AI===localAI)writeFromPhoto(t);else renderProject()};rd.readAsDataURL(f)};
-          ph.append(fi);if(t.fbImg&&AI===localAI){const w=el('button','copy',t.fbBusy?'Writing…':'✍️ Write from photo');w.disabled=!!t.fbBusy;w.onclick=ev=>{ev.stopPropagation();t.fbText=ta.value;writeFromPhoto(t)};ph.append(w)}box.append(pl,ph);if(t.fbBusy){ta.disabled=true}
-          const y=el('button','yes',t.fbImg?'Approve and post now (with photo)':'Approve and post now');if(t.fbBusy)y.disabled=true;fi.addEventListener('change',()=>setTimeout(()=>{y.textContent=t.fbImg?'Approve and post now (with photo)':'Approve and post now'},50));
+          /* photo row: thumbnail, name, Add/Change, Remove, Write from photo */
+          const fi=document.createElement('input');fi.type='file';fi.accept='image/jpeg,image/png';fi.hidden=true;
+          const ph=el('div','photo');
+          if(t.fbImg){const im=document.createElement('img');im.alt='';im.src=`data:${t.fbImg.type};base64,${t.fbImg.b64}`;ph.append(im)}else ph.append(el('span','pi','📷'));
+          const pn=el('div','pn',t.fbImg?t.fbImg.name:'No photo');pn.append(el('small','',t.fbImg?'Goes with the post':'Optional · JPG or PNG, under 4 MB'));ph.append(pn);
+          const pick=el('button','lk',t.fbImg?'Change':'Add photo');pick.type='button';pick.onclick=ev=>{ev.stopPropagation();fi.click()};ph.append(pick);
+          if(t.fbImg){const rm=el('button','lk','✕');rm.type='button';rm.title='Remove photo';rm.setAttribute('aria-label','Remove photo');rm.onclick=ev=>{ev.stopPropagation();t.fbText=ta.value;t.fbImg=null;renderProject()};ph.append(rm)}
+          fi.onchange=()=>{const f=fi.files[0];if(!f)return;
+            if(!/^image\/(jpeg|png)$/.test(f.type)||f.size>4194304){say('','That photo must be JPG or PNG, under 4 MB.','sys');return}
+            const rd=new FileReader();rd.onload=()=>{t.fbText=ta.value;t.fbImg={name:f.name,type:f.type,b64:String(rd.result).split(',')[1]};if(AI===localAI)writeFromPhoto(t);else renderProject()};rd.readAsDataURL(f)};
+          box.append(ph,fi);
+          if(t.fbImg&&AI===localAI){const w=el('button','lk',t.fbBusy?'Writing from your photo…':'✍️ Rewrite from photo');w.type='button';w.style.marginTop='4px';w.disabled=!!t.fbBusy;w.onclick=ev=>{ev.stopPropagation();t.fbText=ta.value;writeFromPhoto(t)};box.append(w)}
+          if(t.fbBusy){ta.disabled=true}
+          n.className='ghost';
+          const y=el('button','yes',t.fbPosting?'Posting…':'📣 Post now');if(t.fbBusy)y.disabled=true;
           if(t.fbPosting){y.disabled=true;n.disabled=true}
-          y.onclick=async ev=>{ev.stopPropagation();t.fbText=ta.value;cancelAuto(t);y.disabled=true;n.disabled=true;y.textContent='Posting…';if(!await postNow(t)){y.disabled=false;n.disabled=false;y.textContent='Try again'}};
+          y.onclick=async ev=>{ev.stopPropagation();t.fbText=ta.value;cancelAuto(t);y.disabled=true;n.disabled=true;y.textContent='Posting…';if(!await postNow(t)){y.disabled=false;n.disabled=false;y.textContent='📣 Try again'}};
           r.append(y,n)}
         else if(direct()){
           /* claude.ai / desktop app: approve into your private Claude storage */
